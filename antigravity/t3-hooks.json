@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"Built-in schedule tool is disabled in T3 Code. Use T3 schedule_task instead when scheduling is requested.\"}'",
+            "command": "printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"Built-in schedule tool is disabled in T3 Code. Do not poll t3_thread_wait in a loop to wait on another thread longer than 1-2 minutes; use T3 schedule_task with a 5-10 min interval or a one-shot t3_thread_send asking the target thread to notify you on completion.\"}'",
             "timeout": 5
           }
         ]
