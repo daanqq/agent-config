@@ -34,3 +34,9 @@ must be updated separately; changing the example does not update them.
   `allow_implicit_invocation: false` (checked by `tests/test_codex_skill_policy.py`).
   `~/.codex/config.toml` stays local and is seeded once from `codex/config.base.toml`
   by `make bootstrap`.
+- In Antigravity ACP, due to open bug `pingdotgg/t3code#39324` (verified on
+  `v0.1.14-nightly.20261128.5372`), neither `$skill` nor programmatic `/skill`
+  through ACP injects the body of a skill with `disable-model-invocation: true`.
+  For manual invocation use `/` in the T3 Code UI; in automation prompts
+  (`agent-automations`), always include an explicit path to `SKILL.md` as a
+  fallback (see `agent-retro/prompts.ts`).
