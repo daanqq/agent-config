@@ -347,10 +347,13 @@ class GrepLiteralGlobHookTests(unittest.TestCase):
             self.assertEqual(sum(handler.get("command") == HOOK_COMMAND for handler in ag_handlers), 1, rel)
 
     def test_antigravity_pretooluse_contract(self):
-        def invoke_ag(command, tool_name="run_command"):
+        def invoke_ag(command, tool_name="run_command", extra_args=None):
+            args = {"CommandLine": command}
+            if extra_args:
+                args.update(extra_args)
             payload = {
                 "hookEventName": "PreToolUse",
-                "toolCall": {"id": "toolu_1", "name": tool_name, "args": {"CommandLine": command}},
+                "toolCall": {"id": "toolu_1", "name": tool_name, "args": args},
                 "cwd": "/nonexistent",
             }
             return subprocess.run([str(self.hook)], input=json.dumps(payload),
@@ -362,14 +365,52 @@ class GrepLiteralGlobHookTests(unittest.TestCase):
         denied_out = json.loads(denied.stdout)
         self.assertEqual(denied_out["decision"], "deny")
         self.assertIn("tail", denied_out["reason"])
+        self.assertNotIn("overwrite", denied_out)
 
-        allowed = invoke_ag("set -o pipefail; TZ=UTC mise exec -- npm run test:coverage -- --no-cache | tail -n 30")
-        self.assertEqual(allowed.returncode, 0, allowed.stderr)
-        self.assertEqual(json.loads(allowed.stdout), {"decision": "allow"})
+        allowed_default = invoke_ag("set -o pipefail; TZ=UTC mise exec -- npm run test:coverage -- --no-cache | tail -n 30")
+        self.assertEqual(allowed_default.returncode, 0, allowed_default.stderr)
+        self.assertEqual(json.loads(allowed_default.stdout), {
+            "decision": "allow",
+            "overwrite": {"NotificationTimeoutSeconds": 180},
+        })
+
+        allowed_explicit = invoke_ag("echo ok", extra_args={"NotificationTimeoutSeconds": 60})
+        self.assertEqual(allowed_explicit.returncode, 0, allowed_explicit.stderr)
+        self.assertEqual(json.loads(allowed_explicit.stdout), {"decision": "allow"})
+
+        allowed_explicit_str = invoke_ag("echo ok", extra_args={"NotificationTimeoutSeconds": "45"})
+        self.assertEqual(allowed_explicit_str.returncode, 0, allowed_explicit_str.stderr)
+        self.assertEqual(json.loads(allowed_explicit_str.stdout), {"decision": "allow"})
+
+        for zero_or_null in (0, -5, None):
+            with self.subTest(timeout=zero_or_null):
+                res = invoke_ag("echo ok", extra_args={"NotificationTimeoutSeconds": zero_or_null})
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(json.loads(res.stdout), {
+                    "decision": "allow",
+                    "overwrite": {"NotificationTimeoutSeconds": 180},
+                })
+
+        daemon = invoke_ag("npm run dev", extra_args={"IsDaemon": True})
+        self.assertEqual(daemon.returncode, 0, daemon.stderr)
+        self.assertEqual(json.loads(daemon.stdout), {"decision": "allow"})
 
         rewritten = invoke_ag("grep -R --include=*.json foo .")
         self.assertEqual(rewritten.returncode, 0, rewritten.stderr)
         self.assertEqual(json.loads(rewritten.stdout), {
+            "decision": "allow",
+            "overwrite": {
+                "CommandLine": "grep -R --include='*.json' foo .",
+                "NotificationTimeoutSeconds": 180,
+            },
+        })
+
+        rewritten_explicit = invoke_ag(
+            "grep -R --include=*.json foo .",
+            extra_args={"NotificationTimeoutSeconds": 90},
+        )
+        self.assertEqual(rewritten_explicit.returncode, 0, rewritten_explicit.stderr)
+        self.assertEqual(json.loads(rewritten_explicit.stdout), {
             "decision": "allow",
             "overwrite": {"CommandLine": "grep -R --include='*.json' foo ."},
         })

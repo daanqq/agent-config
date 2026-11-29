@@ -15,7 +15,8 @@
 //     updatedInput and no permissionDecision rewrites the command, exit 2 + stderr blocks.
 //   - Antigravity: JSON stdin with hookEventName="PreToolUse", toolCall.name="run_command",
 //     toolCall.args.CommandLine; exit 0 + JSON stdout with decision="allow" (and optional
-//     overwrite.CommandLine) or decision="deny" + reason.
+//     overwrite.CommandLine / default overwrite.NotificationTimeoutSeconds=180 for non-daemon
+//     commands) or decision="deny" + reason.
 package main
 
 import (
@@ -676,6 +677,30 @@ func writeAntigravityDecision(payload map[string]any) int {
 	return 0
 }
 
+const antigravityDefaultNotificationTimeoutSeconds = 180
+
+func needsDefaultNotificationTimeout(args map[string]json.RawMessage) bool {
+	var isDaemon bool
+	if raw, ok := args["IsDaemon"]; ok && json.Unmarshal(raw, &isDaemon) == nil && isDaemon {
+		return false
+	}
+	raw, ok := args["NotificationTimeoutSeconds"]
+	if !ok {
+		return true
+	}
+	var seconds float64
+	if json.Unmarshal(raw, &seconds) == nil && seconds > 0 {
+		return false
+	}
+	var str string
+	if json.Unmarshal(raw, &str) == nil {
+		if n, err := strconv.ParseFloat(strings.TrimSpace(str), 64); err == nil && n > 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func runAntigravity(payload map[string]json.RawMessage) int {
 	var event string
 	if json.Unmarshal(payload["hookEventName"], &event) != nil || event != "PreToolUse" {
@@ -698,19 +723,26 @@ func runAntigravity(payload map[string]json.RawMessage) int {
 			"reason":   strings.TrimSpace(message),
 		})
 	}
-	if len(edits) == 0 {
-		return writeAntigravityDecision(map[string]any{"decision": "allow"})
+	overwrite := map[string]any{}
+	if len(edits) > 0 {
+		rewritten := apply(command, edits)
+		if again, more := detect(rewritten); again != "" || len(more) > 0 {
+			return writeAntigravityDecision(map[string]any{
+				"decision": "deny",
+				"reason":   strings.TrimSpace(grepMessage(edits[0].option)),
+			})
+		}
+		overwrite["CommandLine"] = rewritten
 	}
-	rewritten := apply(command, edits)
-	if again, more := detect(rewritten); again != "" || len(more) > 0 {
-		return writeAntigravityDecision(map[string]any{
-			"decision": "deny",
-			"reason":   strings.TrimSpace(grepMessage(edits[0].option)),
-		})
+	if needsDefaultNotificationTimeout(args) {
+		overwrite["NotificationTimeoutSeconds"] = antigravityDefaultNotificationTimeoutSeconds
+	}
+	if len(overwrite) == 0 {
+		return writeAntigravityDecision(map[string]any{"decision": "allow"})
 	}
 	return writeAntigravityDecision(map[string]any{
 		"decision":  "allow",
-		"overwrite": map[string]any{"CommandLine": rewritten},
+		"overwrite": overwrite,
 	})
 }
 
