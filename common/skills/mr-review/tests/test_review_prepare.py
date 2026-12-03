@@ -147,6 +147,28 @@ class VerificationCommandsTests(unittest.TestCase):
             self.assertEqual(result["test_command"], f"cd '{repo}' && '{repo}/node_modules/.bin/vitest' run")
             self.assertEqual(result["typecheck_command"], f"cd '{repo}' && '{repo}/node_modules/.bin/tsc' --noEmit")
 
+    def test_prefers_test_run_over_interactive_vitest_watch_script(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo = Path(raw) / "repo"
+            self.make_package(
+                repo,
+                {"scripts": {"test": "vitest", "test:run": "vitest run"}},
+                tools=("vitest",),
+            )
+            result = verification_commands(repo)
+            self.assertEqual(result["test_command"], f"cd '{repo}' && npm run test:run")
+
+    def test_skips_interactive_vitest_watch_script_and_falls_back_to_vitest_run(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo = Path(raw) / "repo"
+            self.make_package(
+                repo,
+                {"scripts": {"test": "vitest"}},
+                tools=("vitest",),
+            )
+            result = verification_commands(repo)
+            self.assertEqual(result["test_command"], f"cd '{repo}' && '{repo}/node_modules/.bin/vitest' run")
+
     def test_missing_runner_and_dependencies_are_reported(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             repo = Path(raw) / "repo"

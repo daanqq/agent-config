@@ -10,6 +10,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import socket
 import subprocess
@@ -577,7 +578,7 @@ def _shell_quote(value: str) -> str:
     return "'" + value.replace("'", "'\"'\"'") + "'"
 
 
-TEST_SCRIPTS = ("test", "test:unit")
+TEST_SCRIPTS = ("test:run", "test", "test:unit")
 TYPECHECK_SCRIPTS = ("typecheck", "type-check", "check-types", "check:types", "tsc")
 LOCKFILE_MANAGERS = (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("bun.lockb", "bun"), ("bun.lock", "bun"))
 MAX_LISTED_MISSING = 20
@@ -598,8 +599,28 @@ def _package_manager(path: Path) -> str:
     return "npm"
 
 
-def _first_script(scripts: dict[str, Any], names: Sequence[str]) -> str | None:
-    return next((name for name in names if isinstance(scripts.get(name), str)), None)
+def _is_interactive_vitest_script(command_text: str) -> bool:
+    try:
+        tokens = shlex.split(command_text)
+    except ValueError:
+        tokens = command_text.split()
+    if not tokens or Path(tokens[0]).name != "vitest":
+        return False
+    return not any(
+        arg in ("run", "bench", "typecheck", "list", "--run") or arg.startswith("--watch=false")
+        for arg in tokens[1:]
+    )
+
+
+def _first_script(scripts: dict[str, Any], names: Sequence[str], *, skip_interactive_vitest: bool = False) -> str | None:
+    for name in names:
+        body = scripts.get(name)
+        if not isinstance(body, str):
+            continue
+        if skip_interactive_vitest and _is_interactive_vitest_script(body):
+            continue
+        return name
+    return None
 
 
 def _uses_mise(path: Path) -> bool:
@@ -659,8 +680,15 @@ def verification_commands(path: Path, fallback_root: Path | None = None) -> dict
         prefix += "mise exec -- "
     manager = result["package_manager"]
 
-    def command(script_names: Sequence[str], binary: str, binary_args: str, required_file: str | None = None) -> str | None:
-        script = _first_script(scripts, script_names)
+    def command(
+        script_names: Sequence[str],
+        binary: str,
+        binary_args: str,
+        required_file: str | None = None,
+        *,
+        skip_interactive_vitest: bool = False,
+    ) -> str | None:
+        script = _first_script(scripts, script_names, skip_interactive_vitest=skip_interactive_vitest)
         if script:
             return f"{prefix}{manager} run {script}"
         if (bin_dir / binary).exists() and (required_file is None or (path / required_file).is_file()):
@@ -668,7 +696,12 @@ def verification_commands(path: Path, fallback_root: Path | None = None) -> dict
         return None
 
     runner = "vitest" if (bin_dir / "vitest").exists() else "jest"
-    result["test_command"] = command(TEST_SCRIPTS, runner, "run" if runner == "vitest" else "")
+    result["test_command"] = command(
+        TEST_SCRIPTS,
+        runner,
+        "run" if runner == "vitest" else "",
+        skip_interactive_vitest=True,
+    )
     result["typecheck_command"] = command(TYPECHECK_SCRIPTS, "tsc", "--noEmit", "tsconfig.json")
     for label, key in (("test", "test_command"), ("typecheck", "typecheck_command")):
         if result[key] is None:
