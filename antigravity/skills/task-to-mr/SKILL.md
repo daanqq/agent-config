@@ -135,15 +135,16 @@ ask-first step.
 8. **Link the task.** Add each missing MR URL to the `Merge requests` artifact
    following [`spacehub-write`](../spacehub-write/SKILL.md): it goes on the
    programming work, or on the task without one. Read that issue back to confirm.
-9. **Pipeline.** Follow [`babysit-mr`](../babysit-mr/SKILL.md) with
-   `--until pipeline` for every MR. Fix failures the diff caused, prove the
+9. **Pipeline.** In T3 Code, prefer `watch_pull_request` for every MR; fall back
+   to [`babysit-mr`](../babysit-mr/SKILL.md) (`mr-wait --until pipeline`) only
+   when `watch_pull_request` is unavailable. Fix failures the diff caused, prove the
    fix, push, and wait again. Done when each head pipeline is `success` or
    `manual`.
 10. **Report.**
 
 Stay active from step 3 to step 10. A final message before step 10 ends the
-work, because nobody prompts you again. Wait for the reviewer and `mr-wait`
-through their completion notifications.
+work, because nobody prompts you again. Wait for the reviewer and pipeline
+updates through their completion notifications.
 
 ## Follow-up changes
 
