@@ -12,7 +12,7 @@ configuration files and skill trees to this checkout.
 - `pi/`: Pi configuration, extensions, prompts, and client-specific skills.
 - `codex/`: base config template (`config.base.toml`), curl timeout config, and shell shim helper.
 - `antigravity/`: Antigravity/T3 instructions, hooks, MCP configs, `sph-issues-mcp.mjs` bridge, CLI helpers, and client-specific skills.
-- `t3/`: portable T3 Code templates (`settings.base.json`, `keybindings.json`).
+- `t3/`: portable T3 Code templates (`settings.base.json`, `keybindings.json`) and `dsh-acp-mux` (shared-daemon ACP multiplexer for DeepSeek Harness).
 - `scripts/`: `install.py` (selective links, backups, restore) and `bootstrap.py` (template seeding and T3 Antigravity linking).
 
 ## Quick start

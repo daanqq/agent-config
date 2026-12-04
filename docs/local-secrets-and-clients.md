@@ -40,3 +40,23 @@ must be updated separately; changing the example does not update them.
   For manual invocation use `/` in the T3 Code UI; in automation prompts
   (`agent-automations`), always include an explicit path to `SKILL.md` as a
   fallback (see `agent-retro/prompts.ts`).
+
+## DeepSeek Harness (`dsh`) and `dsh-acp-mux`
+
+- `links.json` links `~/.dsh/AGENTS.md` -> `pi/agent/AGENTS.md` and the Pi-only
+  skills (`frontend-design`, `review-plan-gpt`) into `~/.dsh/skills/`; `dsh`
+  already discovers `~/.agents/skills/` natively. Runtime state and secrets
+  (`~/.dsh/.credentials.yaml`, `~/.dsh/cordis.patch.yml`, sessions) stay local.
+- `t3/dsh-acp-mux/` is a zero-dependency Go stdlib ACP multiplexer so multiple
+  T3 Code threads share one detached `dsh --profile acp` daemon (spawned via
+  `systemd-run --user` outside T3 Code's per-thread `AgentScope` cgroup, with
+  `Setsid` fallback). Build offline and point T3 Code's Local ACP `Executable`
+  at `~/.local/bin/dsh-acp-mux` (keeping `--profile` and `acp` arguments):
+
+  ```bash
+  (cd t3/dsh-acp-mux && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+    go build -trimpath -o ~/.local/bin/dsh-acp-mux ./cmd/dsh-acp-mux)
+  ```
+
+  Inspect or stop the shared daemon with `dsh-acp-mux --status` / `dsh-acp-mux --stop`
+  (it also exits automatically after `--idle-timeout`, default `10m`).
