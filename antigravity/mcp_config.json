@@ -42,6 +42,18 @@
           "eager": true
         }
       }
+    },
+    "session-log": {
+      "command": "session-log-mcp",
+      "args": [],
+      "tools": {
+        "sessions_search": {
+          "eager": true
+        },
+        "sessions_read": {
+          "eager": true
+        }
+      }
     }
   }
 }
