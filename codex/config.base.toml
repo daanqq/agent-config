@@ -39,12 +39,15 @@ generate_memories = false
 url = "https://mcp.figma.com/mcp"
 
 [mcp_servers.chrome-devtools]
-command = "npx"
-args = ["-y", "chrome-devtools-mcp@latest", "--headless", "--userDataDir={{HOME}}/.cache/chrome-devtools-mcp/chrome-profile", "--chromeArg=--window-size=1920,1080"]
+command = "chrome-devtools-mcp"
+args = ["--headless", "--userDataDir={{HOME}}/.cache/chrome-devtools-mcp/chrome-profile", "--chromeArg=--window-size=1920,1080"]
 
+# Disabled by default: Codex loads MCP tool schemas eagerly in every thread.
+# Enable on demand with `-c mcp_servers.chrome-devtools-shared.enabled=true`.
 [mcp_servers.chrome-devtools-shared]
-command = "npx"
-args = ["-y", "chrome-devtools-mcp@latest", "--browserUrl", "http://127.0.0.1:9223"]
+enabled = false
+command = "chrome-devtools-mcp"
+args = ["--browserUrl", "http://127.0.0.1:9223"]
 
 [plugins."figma@openai-curated"]
 enabled = true

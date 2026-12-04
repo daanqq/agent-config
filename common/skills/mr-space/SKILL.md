@@ -7,8 +7,9 @@ description: Commit message and merge request title for Space (Космос) ser
 
 Space repositories name the work by its branch, not by a summary of the change:
 
-- **Commit message**: exactly the branch name, one line, no body. For example `feature/T-3052`.
-- **MR title**: the same branch name, `feature/T-3052`.
+- **Commit message**: exactly the branch name, one line, no body. For example `feature/T-3052` or `hotfix/T-3052`.
+- **MR title**: the same branch name, `feature/T-3052` or `hotfix/T-3052`.
+- **Hotfix branch and target**: cut `hotfix/T-<id>` from `origin/stage` (`git switch --no-track -c hotfix/T-<id> origin/stage`) and target `stage`, not `develop` or `release-*`.
 
 The EChat format `<summary> #T-<id>` from `mr-echat` does not apply here.
 

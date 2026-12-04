@@ -1,14 +1,10 @@
 {
-  "lastChangelogVersion": "1.5.2",
+  "lastChangelogVersion": "1.7.0",
   "defaultThinkingLevel": "high",
   "defaultProvider": "openai-codex",
   "defaultModel": "gpt-6.2-sol",
   "packages": [
-    "npm:@ff-labs/pi-fff",
-    "npm:@plannotator/pi-extension"
-  ],
-  "skills": [
-    "-skills/plannotator/SKILL.md"
+    "npm:@ff-labs/pi-fff"
   ],
   "hideThinkingBlock": false,
   "theme": "alabaster",
@@ -51,7 +47,6 @@
   "outputPad": 0,
   "fullscreenScrollbar": "auto",
   "tuiMode": "fullscreen",
-  "showCacheMissNotices": true,
   "fullscreenExitOutput": "resume-hint",
   "modelThinkingLevels": {
     "openai-codex/gpt-5.6-sol": "medium",
@@ -73,14 +68,23 @@
     "-extensions/00-ui-footer.ts",
     "-extensions/agent-pulse.ts",
     "-extensions/auto-session-name/index.ts",
-    "-extensions/balance.ts",
     "-extensions/codex-ws-diagnostics/index.ts",
     "-extensions/context-limit-warning.ts",
+    "-extensions/mr-echat.ts",
     "-extensions/pi-paste.ts",
+    "-extensions/session-delete.ts",
+    "-extensions/shake.ts",
     "-extensions/token-efficiency.ts",
     "-extensions/subagents/index.ts",
-    "-extensions/skill-dollar.ts"
+    "-extensions/skill-dollar.ts",
+    "+extensions/balance.ts"
   ],
   "cacheWarming": "idle",
-  "fullscreenWheelScrollLines": "auto"
+  "fullscreenWheelScrollLines": "auto",
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  }
 }

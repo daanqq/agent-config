@@ -83,7 +83,7 @@
       },
       "spacehub-write": {
         "tracking": "local",
-        "installed_hash": "4c3364d8fe7e2d287367ce1e660c74f30dc0cae2ff67e1c391c6f12788ecaa12"
+        "installed_hash": "80becdb55162e96adb7d5db304180ce713e78e1936a74314bc7b60ccc2b0c016"
       },
       "mars-logs": {
         "tracking": "local",
@@ -119,7 +119,7 @@
       },
       "analyze-spacehub-task": {
         "tracking": "local",
-        "installed_hash": "4dbc2e914e5b38fdf64e389ed24be5472ce6c4f55ed9f9d096897a4169f7429b"
+        "installed_hash": "832a16f48b95b9261b3d9c16795c61a41fb73d8d7474e3fe54fac6cf5c64802b"
       },
       "retro": {
         "tracking": "overlay",
@@ -151,7 +151,7 @@
         "repository": "mattpocock-skills",
         "path": "skills/engineering/code-review",
         "overlay": "overlays/common/code-review.md",
-        "installed_hash": "356419216cf2ef87a4b6b1716067f41c2413e81b8bbadb9221ec00dc965098cb"
+        "installed_hash": "3f29f034be7351df82b72818c19f57f07851264dd1960597756c719ed557c625"
       },
       "fix-gitlab-mr-review": {
         "tracking": "local",
@@ -181,7 +181,7 @@
       },
       "mr-space": {
         "tracking": "local",
-        "installed_hash": "c377fed9894bc4f1965fcbe515664f457712878ab307b8094502ffdd05f531da"
+        "installed_hash": "5ac85247aedf7573c00497ce4da871a5d63b2fed3e05fbbe9658afecabef4f73"
       },
       "writing-for-agents": {
         "tracking": "overlay",
@@ -233,31 +233,27 @@
         "overlay": "overlays/pi/background-terminals.md",
         "installed_hash": "ed5b5cdbdb6000228f37c897b3d65307b440dbad992c8930fa09876a0e7d7e1d"
       },
-      "subagents": {
-        "tracking": "local",
-        "installed_hash": "3577eee15972b0747f3e4edea3961c9f473e05ec0bfec24e483f6e2a80d7521a"
-      },
       "frontend-design": {
         "tracking": "local",
         "installed_hash": "5a1d50e2469b014f1ddf5f203e82fe9546cbfa0f8ea50579c39e06d1b7764ebc"
       },
-      "review-gpt": {
-        "tracking": "local",
-        "installed_hash": "cc207e5e71a76b69ef457653f111e6f580b2e329de058846ea21c237c13ae998"
-      },
       "review-plan-gpt": {
         "tracking": "local",
-        "installed_hash": "678f26981def0b51bd10bc50fb7093bab00f241f8b5fbf77533246f1bb69fa37"
+        "installed_hash": "19fdd607dac05e29555b230be9b59c7f12db301cfaf170b635b7cb7b59dedb3a"
       }
     },
     "antigravity": {
+      "arena": {
+        "tracking": "local",
+        "installed_hash": "1d5ba446ce813948bffeb44c160e18ae4fc1a2fe2313bb11ef76ea53baded7b0"
+      },
       "mr-echat": {
         "tracking": "local",
-        "installed_hash": "9c52de8a43b501f6a28f9d519c26845cf1dd6d993a4b857fc466eecd69866de4"
+        "installed_hash": "e86b98f217ce7a7269680741b2103df0cf5f01d38c6a46aee275038c6e8ba131"
       },
-      "review-gpt": {
+      "review-auto": {
         "tracking": "local",
-        "installed_hash": "129fde0f9a35da40df94ffe51eb1df387bfbf2db6a73eb942caa311c7405c57c"
+        "installed_hash": "aabfbc499f910b45597bef40378e8646d98aec53b573b89858ef177da83b441e"
       },
       "review-plan-gpt": {
         "tracking": "local",
@@ -265,7 +261,7 @@
       },
       "task-to-mr": {
         "tracking": "local",
-        "installed_hash": "2e361c80ddae20c709f0e4a577249bd9e6999bc3781acf48a2de6ae4967fc603"
+        "installed_hash": "dfc4681289c2cee952b55bbccedd5ba97c47fcf9c86e31c90092f6161f060797"
       }
     }
   }

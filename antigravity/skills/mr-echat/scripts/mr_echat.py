@@ -45,13 +45,18 @@ MODEL_DIFF_EXCLUDES = (
 PI_MODEL = "openai-codex/gpt-5.6-luna"
 # Another provider with its own quota, used only when the Codex subscription quota is exhausted.
 FALLBACK_MODEL = "openrouter/anthropic/claude-haiku-5.5:low"
-QUOTA_EXHAUSTED_RE = re.compile(r"usage limit", re.IGNORECASE)
+MODEL_TIMEOUT_SECONDS = 90
+QUOTA_EXHAUSTED_RE = re.compile(
+    r"usage limit|too many requests|exceeded retry limit|\b429\b",
+    re.IGNORECASE,
+)
 PROMPT_PATH = Path(__file__).with_name("generate_prompt.md")
 # gpt-5.6-luna has a 272K-token context; two diffs of this size leave room for the rest of the prompt.
 MAX_PROMPT_DIFF_CHARS = 250_000
 STATE_DIR_ENV = "MR_ECHAT_STATE_DIR"
 WORKSPACE_PREFIX = "claude-mr-echat-"
 STALE_WORKSPACE_MAX_AGE_SECONDS = 24 * 60 * 60
+MR_CREATE_RETRY_DELAYS_SECONDS = (2.0, 4.0, 8.0)
 
 
 class WorkflowError(RuntimeError):
@@ -116,16 +121,22 @@ def run(
     check: bool = True,
     text: bool = True,
     input: str | None = None,
+    timeout: float | None = None,
 ) -> subprocess.CompletedProcess[Any]:
-    result = subprocess.run(
-        list(command),
-        cwd=repo,
-        input=input,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=text,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            list(command),
+            cwd=repo,
+            input=input,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=text,
+            check=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        timeout_desc = f"{timeout:g}s" if timeout is not None else "timeout"
+        raise WorkflowError(f"{' '.join(command[:3])} timed out after {timeout_desc}") from exc
     if check and result.returncode:
         stderr = result.stderr.strip() if text else result.stderr.decode(errors="replace").strip()
         stdout = result.stdout.strip() if text else result.stdout.decode(errors="replace").strip()
@@ -639,7 +650,7 @@ def prompt_diff(path: Path) -> str:
     return f"{text[:MAX_PROMPT_DIFF_CHARS]}\n[diff truncated: first {MAX_PROMPT_DIFF_CHARS} of {len(text)} characters shown]"
 
 
-def ask_model(prompt: str, cwd: Path, model: str = PI_MODEL) -> str:
+def ask_model(prompt: str, cwd: Path, model: str = PI_MODEL, *, timeout: float = MODEL_TIMEOUT_SECONDS) -> str:
     # Diffs are untrusted, so pi runs without tools and without user or project configuration.
     return run(
         cwd,
@@ -657,6 +668,7 @@ def ask_model(prompt: str, cwd: Path, model: str = PI_MODEL) -> str:
             model,
         ),
         input=prompt,
+        timeout=timeout,
     ).stdout
 
 
@@ -736,14 +748,29 @@ def generate(args: argparse.Namespace) -> dict[str, Any]:
     )
     invalid_responses: list[str] = []
     model = PI_MODEL
+    primary_error: WorkflowError | None = None
     for attempt in range(2):
         try:
             answer = ask_model(prompt, workspace, model)
         except WorkflowError as error:
-            if model == FALLBACK_MODEL or not QUOTA_EXHAUSTED_RE.search(str(error)):
+            if model == FALLBACK_MODEL:
+                if primary_error is not None:
+                    raise WorkflowError(
+                        f"{PI_MODEL} failed ({primary_error}); "
+                        f"fallback {FALLBACK_MODEL} failed: {error}"
+                    ) from error
                 raise
+            if not QUOTA_EXHAUSTED_RE.search(str(error)):
+                raise
+            primary_error = error
             model = FALLBACK_MODEL
-            answer = ask_model(prompt, workspace, model)
+            try:
+                answer = ask_model(prompt, workspace, model)
+            except WorkflowError as fallback_error:
+                raise WorkflowError(
+                    f"{PI_MODEL} failed ({primary_error}); "
+                    f"fallback {FALLBACK_MODEL} failed: {fallback_error}"
+                ) from fallback_error
         description = tagged(answer, "description")
         raw_title = args.title or tagged(answer, "title")
         missing = []
@@ -886,6 +913,11 @@ def push(args: argparse.Namespace) -> dict[str, Any]:
     return {"status": "pushed", "commit": commit_sha, "remote_sha": after}
 
 
+def _is_missing_source_branch_error(message: str) -> bool:
+    normalized = " ".join(message.lower().split())
+    return "source_branch" in normalized and "does not exist" in normalized
+
+
 def publish(args: argparse.Namespace) -> dict[str, Any]:
     repo, state = load_state(args.state)
     commit_sha = state.get("committed_sha")
@@ -926,9 +958,30 @@ def publish(args: argparse.Namespace) -> dict[str, Any]:
         command.extend(("--assignee", username))
     if state.get("target_branch"):
         command.extend(("--target-branch", state["target_branch"]))
-    result = glab(repo, *command)
-    match = re.search(r"https://gitlab\.[^\s]+", result.stdout)
-    mr = existing_mr(repo, state["branch"])
+    result: subprocess.CompletedProcess[str] | None = None
+    mr = None
+    total_attempts = len(MR_CREATE_RETRY_DELAYS_SECONDS) + 1
+    for attempt in range(total_attempts):
+        if attempt > 0:
+            time.sleep(MR_CREATE_RETRY_DELAYS_SECONDS[attempt - 1])
+            # Check before retrying so a partially succeeded create does not open a duplicate MR.
+            mr = existing_mr(repo, state["branch"])
+            if mr:
+                break
+        try:
+            result = glab(repo, *command)
+            break
+        except WorkflowError as error:
+            if not _is_missing_source_branch_error(str(error)):
+                raise
+            if attempt + 1 >= total_attempts:
+                mr = existing_mr(repo, state["branch"])
+                if mr:
+                    break
+                raise
+    match = re.search(r"https://gitlab\.[^\s]+", result.stdout) if result else None
+    if mr is None:
+        mr = existing_mr(repo, state["branch"])
     url = match.group(0) if match else mr.get("url") if mr else None
     if not url:
         raise WorkflowError("MR was created but its URL could not be determined")
@@ -959,7 +1012,9 @@ def cleanup(args: argparse.Namespace) -> dict[str, Any]:
     state_root = workspace_root()
     if workspace.parent != state_root or not workspace.name.startswith(WORKSPACE_PREFIX):
         raise WorkflowError(f"refusing to remove unowned workspace: {workspace}")
-    if state_path.parent != workspace or not state.get("published"):
+    if state_path.parent != workspace:
+        raise WorkflowError("refusing cleanup: state file is outside the workspace")
+    if not state.get("published") and not getattr(args, "force", False):
         raise WorkflowError("refusing cleanup before successful publication")
     require_cwd_outside(workspace)
     shutil.rmtree(workspace)
@@ -1045,6 +1100,7 @@ def parser() -> argparse.ArgumentParser:
     publish_parser.add_argument("--description-file", required=True)
     cleanup_parser = sub.add_parser("cleanup")
     cleanup_parser.add_argument("--state", required=True)
+    cleanup_parser.add_argument("--force", action="store_true")
     link_parser = sub.add_parser("link")
     link_parser.add_argument("--repo", action="append", required=True)
     link_parser.add_argument("--dry-run", action="store_true")

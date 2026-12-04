@@ -21,11 +21,13 @@
 Adapted from the Claude Code built-in `/code-review`:
 
 - A Correctness axis with line-scan, removed-behavior, and TS/React pitfall angles; deep caller tracing defers to `blast-radius`.
-- A finding contract requiring axis-specific evidence: failure scenario, quoted rule or smell with concrete cost, or quoted spec line.
+- A finding contract requiring `Confidence: N/100` (with calibration rubric and `< 80/100` dropped before reporting) plus section-specific evidence: failure scenario, quoted rule or smell with concrete cost, quoted spec line, or exact deletable item with behavior-preservation rationale.
 - The running harness's global instructions (`~/.claude/CLAUDE.md` or `~/.pi/agent/AGENTS.md`) and the `CLAUDE.md` / `AGENTS.md` files governing the changed paths as standards sources, flagged only with an exact quoted rule.
 - `Reinvented Helper` and `Shallow Fix` in the smell baseline.
 - `Restating Comment` in the smell baseline: an added comment that retells the code.
-- A parent verification pass with CONFIRMED / PLAUSIBLE / REFUTED verdicts, then per-axis dedup, severity order, and a cap of 15.
+- A dedicated `## Subtraction` report section collecting exact deletable functions, parameters, flags, fallback branches, wrappers, restating comments, and redundant tests without losing required behavior.
+- A parent verification pass recalculating `Confidence` with CONFIRMED / PLAUSIBLE / REFUTED verdicts (dropping REFUTED and `< 80/100`), then per-section dedup, severity order, and a cap of 10 per section.
+- A reminder to run check commands (`lint`, `test`, `typecheck`) via `python3 "$HOME/.local/bin/run-check.py" --tail 40 -- <cmd>` instead of piping them into `head` or `tail`.
 
 ## Acceptance
 

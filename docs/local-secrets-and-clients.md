@@ -27,7 +27,7 @@ must be updated separately; changing the example does not update them.
   plus client directories via repository-relative symlinks.
 - `mr-echat` remains a Pi extension; the portable skill lives in `antigravity/skills`
   and is explicitly linked into `~/.agents/skills` alongside `task-to-mr` and
-  `review-gpt`, so Codex can run them too.
+  `review-auto`, so Codex can run them too.
 - Codex shares Pi's global instructions (`~/.codex/AGENTS.md` -> `pi/agent/AGENTS.md`)
   and discovers shared skills through `~/.agents/skills`. Because Codex ignores
   `disable-model-invocation`, such skills also carry `agents/openai.yaml` with

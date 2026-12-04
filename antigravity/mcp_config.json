@@ -16,10 +16,8 @@
       }
     },
     "chrome-devtools": {
-      "command": "npx",
+      "command": "chrome-devtools-mcp",
       "args": [
-        "-y",
-        "chrome-devtools-mcp@1.13.0",
         "--headless",
         "--isolated",
         "--chromeArg=--window-size=1920,1080",
@@ -27,10 +25,8 @@
       ]
     },
     "chrome-devtools-shared": {
-      "command": "npx",
+      "command": "chrome-devtools-mcp",
       "args": [
-        "-y",
-        "chrome-devtools-mcp@1.13.0",
         "--browserUrl",
         "http://127.0.0.1:9223"
       ]

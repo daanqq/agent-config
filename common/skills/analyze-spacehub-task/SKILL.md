@@ -22,7 +22,10 @@ refetch the same SpaceHub issue.
 
 Completion criterion: the target issue, its programming works, and relevant
 accessible attachments have been analyzed without other unrequested
-related-issue fetches.
+related-issue fetches. When proposing an implementation plan, explicitly list
+every target repository (including affected Space services under
+`~/deploy/env/development/services/`) and confirm their scope with the user
+before starting implementation of the first MR.
 
 If the user requests implementation, first decide with
 [`task-worktree`](../task-worktree/SKILL.md) whether a worktree is allowed and

@@ -1,10 +1,8 @@
 {
   "mcpServers": {
     "chrome-devtools": {
-      "command": "npx",
+      "command": "chrome-devtools-mcp",
       "args": [
-        "-y",
-        "chrome-devtools-mcp@latest",
         "--headless",
         "--isolated",
         "--chromeArg=--remote-debugging-port=0",
@@ -13,10 +11,8 @@
       "directTools": false
     },
     "chrome-devtools-shared": {
-      "command": "npx",
+      "command": "chrome-devtools-mcp",
       "args": [
-        "-y",
-        "chrome-devtools-mcp@latest",
         "--browserUrl",
         "http://127.0.0.1:9223"
       ],
@@ -26,6 +22,14 @@
       "url": "https://mcp.figma.com/mcp",
       "oauth": {
         "clientName": "Claude Code"
+      }
+    },
+    "sph-issues": {
+      "command": "sph-issues-mcp",
+      "args": [],
+      "toolExposure": {
+        "get_issue": "direct",
+        "find_issues": "direct"
       }
     }
   }

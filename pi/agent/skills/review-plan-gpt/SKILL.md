@@ -2,19 +2,18 @@
 name: review-plan-gpt
 description: Get an independent cold second-opinion review of the current implementation plan from a GPT model, then triage the remarks without rewriting the plan.
 disable-model-invocation: true
+argument-hint: "[model=gpt-6.2-sol] [thinking=high] [extra focus]"
 ---
 
-Run a read-only plan review through a Pi child agent, then triage its remarks for the user. Never revise the plan from the review yourself: the output of this skill is a proposal.
+Run a read-only plan review through Codex (pi on the CLI route), then triage its remarks for the user. Never revise the plan from the review yourself: the output of this skill is a proposal.
 
 Invoke with `/skill:review-plan-gpt [model=<id>] [thinking=<level>] [extra focus]`, or `$review-plan-gpt` with the same options in T3 Code. Parse options from the user request accompanying the loaded skill.
 
 ## 1. Parse arguments
 
-- `model=<id>`: default `openai-codex/gpt-6.2-sol`. Check unknown ids with `pi --list-models <search>`.
-- `thinking=<level>`: default `high` (`off|minimal|low|medium|high|xhigh|max`).
+- `model=<id>`: default `gpt-6.2-sol`. The Codex provider takes the bare id; the CLI route prefixes it with `openai-codex/`. Check unknown ids with `orchestrator_capabilities` (`search`) in T3 Code, otherwise `pi --list-models <search>`.
+- `thinking=<level>`: default `high`. In T3 Code it is Codex `reasoningEffort` (`low|medium|high|xhigh|max|ultra`); pass it explicitly, because the Codex default is `low`. On the CLI it is pi `--thinking`.
 - Any remaining text is an extra review focus.
-
-Read `../subagents/SKILL.md` before spawning. This skill's explicit model and thinking defaults override the general model-selection defaults; user-provided options override this skill's defaults.
 
 ## 2. Build the reviewer prompt
 
@@ -33,37 +32,38 @@ The reviewer judges the plan cold: give it the problem and the plan, never how t
 
 Leave out the conversation's history: files explored, alternatives discarded, confidence, earlier plan versions, the user's corrections (only their resulting constraints).
 
-Done when a reader with only the prompt and the repository could judge the plan without guessing the problem, and nothing in it reveals how the plan was reached or the success criteria. Pass the prompt directly to the tool; no temporary brief file is needed.
+Done when a reader with only the prompt and the repository could judge the plan without guessing the problem, and nothing in it reveals how the plan was reached or the success criteria.
 
-## 3. Spawn the reviewer
+## 3. Run the reviewer
 
-Use the route chosen in `../subagents/SKILL.md`. The reviewer runs in the background: do not poll or immediately wait, and continue useful read-only parent work, such as checking the plan against the private success criteria without passing those criteria to the reviewer.
+Choose the route once per review: **T3 Code** when its `delegate_task` tool is available, otherwise **CLI**. Both routes run in the background: do not poll, wait for the completion notification, and do not modify files while the reviewer runs.
 
-**T3 Code.** Call `delegate_task` once with:
+### T3 Code
 
-- `task`: the complete reviewer prompt.
-- `title`: `review-plan-gpt`; `role`: `review`; `mode`: `async`.
-- `target`: `{providerInstanceId: "pi", model: <parsed model id>, options: {thinking: <parsed thinking level>}}`.
+Call `orchestrator_capabilities` once, then `delegate_task` with:
+
+- `task`: the complete reviewer prompt (no temporary brief file needed);
+- `title`: `review-plan-gpt`; `role`: `review`; `mode`: `async`;
+- `target`: `{providerInstanceId: "codex", model: <model>, options: {reasoningEffort: <thinking>}}`.
 
 The child works in this thread's checkout and is not restricted to read-only tools, so note `git status --short` of each reviewed repository before the start and confirm it is unchanged after the reply. Read the reply with `task_status` after the completion notification.
 
-**Subagents extension.** Call `subagent_spawn` once with:
+### CLI
 
-- `prompt`: the complete reviewer prompt.
-- `name`: `review-plan-gpt`.
-- `harness`: `pi`.
-- `working_dir`: the absolute repository root, or the primary repository root when reviewing multiple repositories.
-- `model`: the parsed model id.
-- `reasoning_effort`: the parsed thinking level.
+Write the prompt to a temp file (`mktemp /tmp/review-plan-gpt.XXXXXX.md`) and start from the repository root (background terminal / background process):
 
-Call `subagent_wait({ ids: [id] })` only when you cannot proceed without the result, using the id returned by the spawn.
+```bash
+pi -p --no-session --model "openai-codex/$MODEL" --thinking "$THINKING" --tools read,bash @"$BRIEF"
+```
+
+stdout contains only the agent's final answer. Delete the brief file once the review is read.
 
 ## 4. Triage
 
 Check every remark against the code and the agreed constraints before judging it. Score the plan and each alternative the reviewer names against the success criteria, criterion by criterion; an alternative that beats the plan on some criterion is a remark in its own right. Report to the user in Russian, grouping remarks as:
 
-- **Worth considering**: confirmed gaps or errors in the plan, with the proposed plan change.
-- **Debatable**: real trade-offs or needs the user's decision, with your view.
-- **Reject**: false positives or contradictions of agreed constraints, with the evidence.
+- **Стоит учесть**: confirmed gaps or errors in the plan, with the proposed plan change.
+- **Спорно**: real trade-offs or needs the user's decision, with your view.
+- **Отклонить**: false positives or contradictions of agreed constraints, with the evidence.
 
 Done when every remark sits in exactly one group with its reason. If there are no significant remarks, say so explicitly. Then stop and wait for the user to choose what to change in the plan. Do not rewrite the plan or implement changes.

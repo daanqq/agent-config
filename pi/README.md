@@ -24,6 +24,7 @@ Personal configuration for the `pi` coding agent.
 | `codex-gpt62-prompt/` | Adds model-specific instructions to outgoing GPT-6.2 Sol and Astra requests. | |
 | `codex-native-compaction.ts` | Compacts OpenAI Codex sessions with the native encrypted server checkpoint instead of a text summary. | — |
 | `context-limit-warning.ts` | Warns when context exceeds 128k tokens. | — |
+| `grep-literal-glob.ts` | Guards `bash` and `bg_start` calls via the `grep-literal-glob` hook binary (quotes unquoted grep globs, blocks masked check pipes and unsafe log/worktree commands). | - |
 | `mr-echat.ts` | Commits, pushes, and creates EChat merge requests. | `/mr-echat [--name=<ветка>]` |
 | `pi-paste.ts` | Restores long pasted text after a repeated paste. | — |
 | `session-delete.ts` | Deletes the current session safely. | `/delete` |

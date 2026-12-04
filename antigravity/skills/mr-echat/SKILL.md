@@ -77,7 +77,7 @@ python3 "$SKILL_ROOT/scripts/mr_echat.py" generate \
   [--title "<user-supplied title>"]
 ```
 
-Pass `--title` only when the user supplied a title; the helper appends ` #T-<id>` once. For missing or empty required output tags, the helper saves the response in its workspace and makes one format-correction attempt. When the Codex quota is exhausted (`usage limit`), the helper itself repeats the request on `openrouter/anthropic/claude-haiku-5.5:low`; the `model` field of the result names the model that wrote the text, so report a fallback. Other errors are not retried. Stop and report the error if generation fails; do not compose the texts yourself. The result's `warnings` lists cheap text checks (an em dash that is not spaced or that remained after the helper replaced spaced ones outside code with a hyphen, words mixing Cyrillic and Latin, fallback model); fix every listed item in `title_path` or `description_path` before showing or shipping the text.
+Pass `--title` only when the user supplied a title; the helper appends ` #T-<id>` once. For missing or empty required output tags, the helper saves the response in its workspace and makes one format-correction attempt. When the Codex quota is exhausted (`usage limit`, `429`, `Too Many Requests`, or `exceeded retry limit`), the helper itself repeats the request on `openrouter/anthropic/claude-haiku-5.5:low`; the `model` field of the result names the model that wrote the text, so report a fallback. Other errors are not retried. Stop and report the error if generation fails; do not compose the texts yourself. The result's `warnings` lists cheap text checks (an em dash that is not spaced or that remained after the helper replaced spaced ones outside code with a hyphen, words mixing Cyrillic and Latin, fallback model); fix every listed item in `title_path` or `description_path` before showing or shipping the text.
 
 ## Confirm once before writes
 
@@ -112,7 +112,7 @@ python3 "$SKILL_ROOT/scripts/mr_echat.py" ship \
 
 Never use plain `--force`.
 
-Report the MR URL, target branch, commit SHA, committed paths, and preserved local changes from the `ship` result. When `ship` fails, the workspace is retained: report the error and the workspace path. A rerun after fixing the cause does not create a second commit.
+Report the MR URL, target branch, commit SHA, committed paths, and preserved local changes from the `ship` result. When `ship` fails, the workspace is retained: report the error and the workspace path. A rerun after fixing the cause does not create a second commit. If the MR was published manually outside `ship`, remove the retained state directory with `python3 "$SKILL_ROOT/scripts/mr_echat.py" cleanup --state <state_path> --force`.
 
 ## Several merge requests
 

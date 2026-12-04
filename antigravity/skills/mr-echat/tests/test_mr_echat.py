@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 import shutil
 import stat
@@ -8,7 +9,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "mr_echat.py"
@@ -471,6 +472,49 @@ class WorkspaceCwdTests(unittest.TestCase):
             finally:
                 tempfile.tempdir = previous_tempdir
 
+    def test_cleanup_force_removes_unpublished_owned_workspace_only(self) -> None:
+        self.assertFalse(mr_echat.parser().parse_args(["cleanup", "--state", "s.json"]).force)
+        self.assertTrue(mr_echat.parser().parse_args(["cleanup", "--state", "s.json", "--force"]).force)
+
+        unpublished = Path(tempfile.mkdtemp(prefix="claude-mr-echat-t-101-", dir=self.state_root))
+        self.addCleanup(shutil.rmtree, unpublished, ignore_errors=True)
+        (unpublished / "nested").mkdir()
+        state_path = unpublished / "state.json"
+        state = {"workspace": str(unpublished), "published": False}
+
+        with patch.object(mr_echat, "load_state", return_value=(unpublished, state)):
+            os.chdir("/")
+            with self.assertRaisesRegex(mr_echat.WorkflowError, "before successful publication"):
+                mr_echat.cleanup(SimpleNamespace(state=str(state_path), force=False))
+            self.assertTrue(unpublished.exists())
+
+            os.chdir(unpublished / "nested")
+            with self.assertRaisesRegex(mr_echat.WorkflowError, "inside the workspace"):
+                mr_echat.cleanup(SimpleNamespace(state=str(state_path), force=True))
+            self.assertTrue(unpublished.exists())
+
+            os.chdir("/")
+            outside_state = self.state_root / "outside-state.json"
+            with self.assertRaisesRegex(mr_echat.WorkflowError, "state file is outside"):
+                mr_echat.cleanup(SimpleNamespace(state=str(outside_state), force=True))
+            self.assertTrue(unpublished.exists())
+
+            self.assertEqual(
+                mr_echat.cleanup(SimpleNamespace(state=str(state_path), force=True))["status"],
+                "cleaned",
+            )
+            self.assertFalse(unpublished.exists())
+
+        with tempfile.TemporaryDirectory(prefix="unowned-force-") as external:
+            unowned = Path(external) / "claude-mr-echat-t-102"
+            unowned.mkdir()
+            unowned_state = {"workspace": str(unowned), "published": False}
+            with patch.object(mr_echat, "load_state", return_value=(unowned, unowned_state)):
+                os.chdir("/")
+                with self.assertRaisesRegex(mr_echat.WorkflowError, "unowned workspace"):
+                    mr_echat.cleanup(SimpleNamespace(state=str(unowned / "state.json"), force=True))
+                self.assertTrue(unowned.exists())
+
 
 class PersistentWorkspaceCacheTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -785,6 +829,43 @@ class GenerationFormatTests(unittest.TestCase):
         self.assertEqual(result["model"], mr_echat.FALLBACK_MODEL)
         self.assertFalse(mr_echat.FALLBACK_MODEL.startswith("openai-codex/"))
 
+    def test_429_and_retry_limit_fall_back_to_another_provider(self) -> None:
+        for message in (
+            "pi --print --no-session failed: HTTP 429 error",
+            "pi --print --no-session failed: Too Many Requests",
+            "pi --print --no-session failed: exceeded retry limit, last status: 429 Too Many Requests",
+        ):
+            with self.subTest(message=message), patch.object(
+                mr_echat,
+                "ask_model",
+                side_effect=[
+                    mr_echat.WorkflowError(message),
+                    "<title>fix rendering</title><description>Text.</description>",
+                ],
+            ) as ask:
+                result = self.generate()
+            self.assertEqual([c.args[2] for c in ask.call_args_list], [mr_echat.PI_MODEL, mr_echat.FALLBACK_MODEL])
+            self.assertEqual(result["model"], mr_echat.FALLBACK_MODEL)
+
+    def test_fallback_error_reports_both_models_and_primary_reason(self) -> None:
+        primary_err = mr_echat.WorkflowError("pi --print --no-session failed: exceeded retry limit, last status: 429")
+        fallback_err = mr_echat.WorkflowError("pi --print --no-session failed: read ECONNRESET")
+        with patch.object(mr_echat, "ask_model", side_effect=[primary_err, fallback_err]):
+            with self.assertRaises(mr_echat.WorkflowError) as ctx:
+                self.generate()
+        message = str(ctx.exception)
+        self.assertIn(mr_echat.PI_MODEL, message)
+        self.assertIn(mr_echat.FALLBACK_MODEL, message)
+        self.assertIn("exceeded retry limit", message)
+        self.assertIn("ECONNRESET", message)
+
+    def test_ask_model_timeout_raises_workflow_error(self) -> None:
+        timeout_exc = subprocess.TimeoutExpired(cmd=["pi", "--print"], timeout=mr_echat.MODEL_TIMEOUT_SECONDS)
+        with patch.object(mr_echat.subprocess, "run", side_effect=timeout_exc) as run_mock:
+            with self.assertRaisesRegex(mr_echat.WorkflowError, r"timed out after 90s"):
+                mr_echat.ask_model("prompt", self.workspace)
+        self.assertEqual(run_mock.call_args.kwargs["timeout"], mr_echat.MODEL_TIMEOUT_SECONDS)
+
     def test_format_retry_after_fallback_stays_on_fallback(self) -> None:
         quota = mr_echat.WorkflowError("You have hit your ChatGPT usage limit.")
         with patch.object(mr_echat, "ask_model", side_effect=[
@@ -1072,6 +1153,185 @@ class CommittedBranchAndFallbackTemplateTests(unittest.TestCase):
         self.assertIn("+run with .nvmrc", mr_diff)
         self.assertIn("+extra doc", mr_diff)
         self.assertNotIn("mise exec", mr_diff)
+
+
+class PublishRetryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.state_root = _isolate_state_dir(self)
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        root = Path(self.directory.name)
+        self.repo = root / "repo"
+        self.repo.mkdir()
+        self.state_path = root / "state.json"
+        self.title_path = root / "title.txt"
+        self.description_path = root / "description.md"
+        self.title_path.write_text("fix retry #T-5510\n", encoding="utf-8")
+        self.description_path.write_text("https://spacehub.esoft.tech/entity/T-5510\n", encoding="utf-8")
+        self.commit_sha = "1111111111111111111111111111111111111111"
+        mr_echat.write_json(
+            self.state_path,
+            {
+                "schema": 1,
+                "repo": str(self.repo),
+                "branch": "feature/T-5510",
+                "task_id": "T-5510",
+                "target_branch": "main",
+                "committed_sha": self.commit_sha,
+                "pushed": True,
+                "existing_mr": None,
+            },
+        )
+        self.args = SimpleNamespace(
+            state=str(self.state_path),
+            title_file=str(self.title_path),
+            description_file=str(self.description_path),
+        )
+
+    def test_retries_transient_source_branch_does_not_exist_and_creates_mr(self) -> None:
+        mr_url = "https://gitlab.example.test/mobile/esoft-rn-monorepo/-/merge_requests/91"
+        create_attempts = 0
+
+        def fake_glab(_repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+            nonlocal create_attempts
+            if args[:2] == ("api", "user"):
+                return subprocess.CompletedProcess(args=args, returncode=0, stdout='{"username":"dev"}', stderr="")
+            if args[:2] == ("mr", "create"):
+                create_attempts += 1
+                if create_attempts == 1:
+                    raise mr_echat.WorkflowError(
+                        "glab mr create failed: POST https://gitlab.example.test/api/v4/projects/1/merge_requests: "
+                        "400 {message: {source_branch: [does not exist]}}"
+                    )
+                return subprocess.CompletedProcess(args=args, returncode=0, stdout=f"{mr_url}\n", stderr="")
+            raise AssertionError(f"unexpected glab call: {args}")
+
+        with (
+            patch.object(mr_echat, "resolve_repo", return_value=self.repo),
+            patch.object(mr_echat, "remote_sha", return_value=self.commit_sha),
+            patch.object(
+                mr_echat,
+                "existing_mr",
+                side_effect=[None, None, {"ref": "91", "url": mr_url, "target_branch": "main"}],
+            ) as existing_mock,
+            patch.object(mr_echat, "glab", side_effect=fake_glab),
+            patch.object(mr_echat.time, "sleep") as sleep_mock,
+        ):
+            published = mr_echat.publish(self.args)
+
+        self.assertEqual(published, {"status": "created", "url": mr_url, "target_branch": "main"})
+        self.assertEqual(create_attempts, 2)
+        sleep_mock.assert_called_once_with(mr_echat.MR_CREATE_RETRY_DELAYS_SECONDS[0])
+        self.assertEqual(existing_mock.call_count, 3)
+        saved = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.assertTrue(saved["published"])
+        self.assertEqual(saved["mr_url"], mr_url)
+
+    def test_returns_existing_mr_without_recreating_after_source_branch_error(self) -> None:
+        mr_url = "https://gitlab.example.test/mobile/esoft-rn-monorepo/-/merge_requests/92"
+        create_attempts = 0
+
+        def fake_glab(_repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+            nonlocal create_attempts
+            if args[:2] == ("api", "user"):
+                return subprocess.CompletedProcess(args=args, returncode=0, stdout='{"username":"dev"}', stderr="")
+            if args[:2] == ("mr", "create"):
+                create_attempts += 1
+                raise mr_echat.WorkflowError(
+                    "glab mr create failed: 400 {message: {Source_Branch: [Does Not Exist]}}"
+                )
+            raise AssertionError(f"unexpected glab call: {args}")
+
+        with (
+            patch.object(mr_echat, "resolve_repo", return_value=self.repo),
+            patch.object(mr_echat, "remote_sha", return_value=self.commit_sha),
+            patch.object(
+                mr_echat,
+                "existing_mr",
+                side_effect=[None, {"ref": "92", "url": mr_url, "target_branch": "main"}],
+            ) as existing_mock,
+            patch.object(mr_echat, "glab", side_effect=fake_glab),
+            patch.object(mr_echat.time, "sleep") as sleep_mock,
+        ):
+            published = mr_echat.publish(self.args)
+
+        self.assertEqual(published, {"status": "created", "url": mr_url, "target_branch": "main"})
+        self.assertEqual(create_attempts, 1)
+        sleep_mock.assert_called_once_with(mr_echat.MR_CREATE_RETRY_DELAYS_SECONDS[0])
+        self.assertEqual(existing_mock.call_count, 2)
+        saved = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.assertTrue(saved["published"])
+        self.assertEqual(saved["mr_url"], mr_url)
+
+    def test_non_retryable_mr_create_error_fails_immediately_without_retry(self) -> None:
+        create_attempts = 0
+
+        def fake_glab(_repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+            nonlocal create_attempts
+            if args[:2] == ("api", "user"):
+                return subprocess.CompletedProcess(args=args, returncode=0, stdout='{"username":"dev"}', stderr="")
+            if args[:2] == ("mr", "create"):
+                create_attempts += 1
+                raise mr_echat.WorkflowError("glab mr create failed: 403 Forbidden")
+            raise AssertionError(f"unexpected glab call: {args}")
+
+        with (
+            patch.object(mr_echat, "resolve_repo", return_value=self.repo),
+            patch.object(mr_echat, "remote_sha", return_value=self.commit_sha),
+            patch.object(mr_echat, "existing_mr", return_value=None) as existing_mock,
+            patch.object(mr_echat, "glab", side_effect=fake_glab),
+            patch.object(mr_echat.time, "sleep") as sleep_mock,
+        ):
+            with self.assertRaisesRegex(mr_echat.WorkflowError, "403 Forbidden"):
+                mr_echat.publish(self.args)
+
+        self.assertEqual(create_attempts, 1)
+        sleep_mock.assert_not_called()
+        self.assertEqual(existing_mock.call_count, 1)
+
+    def test_retries_multiline_wrapped_source_branch_error_with_progressive_backoff(self) -> None:
+        mr_url = "https://gitlab.example.test/mobile/esoft-rn-monorepo/-/merge_requests/93"
+        wrapped_errors = [
+            "glab mr create failed: POST https://gitlab.example.test/api/v4/projects/1/merge_requests: "
+            "400 {message: {source_branch: [does  \n  not exist]}}",
+            "glab mr create failed: POST https://gitlab.example.test/api/v4/projects/1/merge_requests: "
+            "400 {message: {source_branch: [does not  \n  exist]}}",
+            "glab mr create failed: POST https://gitlab.example.test/api/v4/projects/1/merge_requests: "
+            "400 {message: {source_branch: [does  \n  not  \n  exist]}}",
+        ]
+        create_attempts = 0
+
+        def fake_glab(_repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+            nonlocal create_attempts
+            if args[:2] == ("api", "user"):
+                return subprocess.CompletedProcess(args=args, returncode=0, stdout='{"username":"dev"}', stderr="")
+            if args[:2] == ("mr", "create"):
+                create_attempts += 1
+                if create_attempts <= len(wrapped_errors):
+                    raise mr_echat.WorkflowError(wrapped_errors[create_attempts - 1])
+                return subprocess.CompletedProcess(args=args, returncode=0, stdout=f"{mr_url}\n", stderr="")
+            raise AssertionError(f"unexpected glab call: {args}")
+
+        with (
+            patch.object(mr_echat, "resolve_repo", return_value=self.repo),
+            patch.object(mr_echat, "remote_sha", return_value=self.commit_sha),
+            patch.object(
+                mr_echat,
+                "existing_mr",
+                side_effect=[None, None, None, None, {"ref": "93", "url": mr_url, "target_branch": "main"}],
+            ) as existing_mock,
+            patch.object(mr_echat, "glab", side_effect=fake_glab),
+            patch.object(mr_echat.time, "sleep") as sleep_mock,
+        ):
+            published = mr_echat.publish(self.args)
+
+        self.assertEqual(published, {"status": "created", "url": mr_url, "target_branch": "main"})
+        self.assertEqual(create_attempts, 4)
+        self.assertEqual(
+            sleep_mock.call_args_list,
+            [call(delay) for delay in mr_echat.MR_CREATE_RETRY_DELAYS_SECONDS],
+        )
+        self.assertEqual(existing_mock.call_count, 5)
 
 
 if __name__ == "__main__":

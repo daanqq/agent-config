@@ -23,6 +23,8 @@ argument names are not guessable (`update_artifact` takes `artifact_id`, not
 
 - **Epic.** `create_task` requires `epic_id`. For EChat choose it from the table
   in `~/echat/docs/agent/spacehub-epics.md`.
+- **Bug severity.** When `classes: ["Bug"]` is set in `create_task`, pass
+  `severity` (`S1`-`S4`), otherwise the API rejects task creation.
 - **Works.** `create_work` limits works per task; see the constraints in
   [`task-worktree`](../task-worktree/SKILL.md).
 - **Status.** No tool changes the state of an existing task or work. Set `state`
@@ -52,6 +54,10 @@ argument names are not guessable (`update_artifact` takes `artifact_id`, not
 - **`Merge requests` artifact.** It holds only MR URLs, one per line, no
   captions. `update_artifact` takes the full text: the existing lines plus each
   missing URL.
+- **T3 `link_issue`.** The T3 Code `link_issue` tool supports only GitHub
+  issues; never call it for SpaceHub tasks or works (`T-*`, `J-*`,
+  `spacehub.esoft.tech`). Include the SpaceHub task link in your reply text and
+  MR artifacts instead.
 
 ## Verify
 

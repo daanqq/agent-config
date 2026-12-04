@@ -30,8 +30,12 @@
       "target": ".agents/skills/task-to-mr"
     },
     {
-      "source": "antigravity/skills/review-gpt",
-      "target": ".agents/skills/review-gpt"
+      "source": "antigravity/skills/review-auto",
+      "target": ".agents/skills/review-auto"
+    },
+    {
+      "source": "antigravity/skills/arena",
+      "target": ".agents/skills/arena"
     },
     {
       "source": "pi/agent/AGENTS.md",
@@ -100,6 +104,10 @@
     {
       "source": "pi/agent/extensions/firecrawl-search",
       "target": ".pi/agent/extensions/firecrawl-search"
+    },
+    {
+      "source": "pi/agent/extensions/grep-literal-glob.ts",
+      "target": ".pi/agent/extensions/grep-literal-glob.ts"
     },
     {
       "source": "pi/agent/extensions/mr-echat.ts",
@@ -240,6 +248,10 @@
     {
       "source": "common/bin/agent-chrome",
       "target": ".local/bin/agent-chrome"
+    },
+    {
+      "source": "common/bin/chrome-devtools-mcp",
+      "target": ".local/bin/chrome-devtools-mcp"
     },
     {
       "source": "common/bin/run-check.py",
