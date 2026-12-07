@@ -1,11 +1,12 @@
-.PHONY: check check-extensions-dev dep dep-dev plan install install-hooks install-mcp bootstrap-plan bootstrap
+.PHONY: check check-extensions-dev dep dep-dev plan install install-hooks install-mcp install-dsh-mux bootstrap-plan bootstrap
 
 check:
 	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests --buffer
 	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s antigravity/skills/mr-echat/tests --buffer
 	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s common/skills/mr-review/tests --buffer
 	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s common/skills/babysit-mr/tests --buffer
-	(cd common/mcp/session-log-mcp && CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...)
+	(cd common/mcp/session-log-mcp && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go vet ./... && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...)
+	(cd t3/dsh-acp-mux && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go vet ./... && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...)
 	PYTHONDONTWRITEBYTECODE=1 python3 common/skills-maintenance/check.py
 	PYTHONDONTWRITEBYTECODE=1 python3 scripts/install.py --backup-existing > /dev/null
 	PYTHONDONTWRITEBYTECODE=1 python3 scripts/bootstrap.py --backup-existing > /dev/null
@@ -56,12 +57,22 @@ install-mcp:
 		mkdir -p "$$dir"; \
 		stage=$$(mktemp -d "$$dir/.install.XXXXXX"); \
 		trap 'rm -rf "$$stage"' EXIT; \
-		(cd common/mcp/session-log-mcp && CGO_ENABLED=0 \
+		(cd common/mcp/session-log-mcp && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
 			go build -trimpath -o "$$stage/session-log-mcp" ./cmd/session-log-mcp); \
 		mv -f "$$stage/session-log-mcp" "$$dir/session-log-mcp"
 
-install: install-hooks install-mcp
+install-dsh-mux:
+	@set -eu; \
+		dir="$(HOME)/.local/bin"; \
+		mkdir -p "$$dir"; \
+		stage=$$(mktemp -d "$$dir/.install.XXXXXX"); \
+		trap 'rm -rf "$$stage"' EXIT; \
+		(cd t3/dsh-acp-mux && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+			go build -trimpath -o "$$stage/dsh-acp-mux" ./cmd/dsh-acp-mux); \
+		mv -f "$$stage/dsh-acp-mux" "$$dir/dsh-acp-mux"
+
+install: install-hooks install-mcp install-dsh-mux
 	python3 scripts/install.py --backup-existing --apply
 
-bootstrap: install-hooks install-mcp dep install
+bootstrap: install-hooks install-mcp install-dsh-mux dep install
 	python3 scripts/bootstrap.py --backup-existing --apply
