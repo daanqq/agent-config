@@ -730,7 +730,7 @@
       "environment": [
         {
           "name": "AG_LS_PROXY",
-          "value": "http://127.0.0.1:18080",
+          "value": "http://127.0.0.1:53129",
           "sensitive": false
         },
         {
@@ -762,7 +762,7 @@
       "environment": [
         {
           "name": "AG_LS_PROXY",
-          "value": "http://127.0.0.1:18080",
+          "value": "http://127.0.0.1:53129",
           "sensitive": false
         },
         {
