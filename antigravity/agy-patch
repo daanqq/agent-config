@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Minimal auditable cross-platform (Linux + macOS + Windows) patcher for Antigravity CLI (agy).
 
-Applies two equal-length byte replacements so the binary keeps its exact
-section layout:
+Applies two equal-length byte replacements so the binary keeps its exact size
+and section layout:
   1. b"ineligible"  -> b"inexigible"   (the client no longer finds `ineligibleTiers`
      in the loadCodeAssist response, so the region check does not block sign-in)
   2. b"https_proxy" -> b"AG_LS_PROXY"  (agy reads its proxy from AG_LS_PROXY, so
@@ -11,7 +11,8 @@ section layout:
 Platform post-processing:
   - macOS (darwin): strips com.apple.quarantine if present and applies an ad-hoc
     signature (`codesign --force --sign -`) so AMFI accepts the modified Mach-O binary.
-  - Windows / PE binaries: strips the now-invalid Authenticode certificate table
+  - Windows / PE binaries: zeroes the now-invalid Authenticode certificate table
+    in place (keeping exact file size for T3 Code's `.install-complete.json` check)
     and clears the PE OptionalHeader CheckSum; on win32 also removes the
     `:Zone.Identifier` NTFS stream (Mark of the Web) if present.
 """
@@ -127,9 +128,10 @@ def strip_pe_authenticode(data: bytes) -> tuple[bytes, bool]:
         if (
             cert_offset >= opt_off + opt_hdr_size
             and cert_size > 0
-            and cert_offset + cert_size == len(buf)
+            and cert_offset + cert_size <= len(buf)
         ):
-            del buf[cert_offset:]
+            # Zero in place instead of truncating so T3 Code's executable.bytes check still matches.
+            buf[cert_offset : cert_offset + cert_size] = b"\x00" * cert_size
         stripped = True
 
     if checksum != 0:

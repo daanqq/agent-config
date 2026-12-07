@@ -75,8 +75,9 @@ class AgyPatchTests(unittest.TestCase):
                 stripped, did_strip = self.mod.strip_pe_authenticode(raw)
 
                 self.assertTrue(did_strip)
-                self.assertEqual(len(stripped), len(raw) - len(cert))
-                self.assertTrue(stripped.endswith(payload))
+                self.assertEqual(len(stripped), len(raw))
+                self.assertEqual(stripped[-len(cert) :], b"\x00" * len(cert))
+                self.assertTrue(stripped[: -len(cert)].endswith(payload))
 
                 pe_off = struct.unpack_from("<I", stripped, 0x3C)[0]
                 opt_off = pe_off + 24
@@ -112,7 +113,8 @@ class AgyPatchTests(unittest.TestCase):
             self.assertIn("authenticode=stripped", out.getvalue())
 
             patched = target.read_bytes()
-            self.assertEqual(len(patched), len(raw) - len(cert))
+            self.assertEqual(len(patched), len(raw))
+            self.assertEqual(patched[-len(cert) :], b"\x00" * len(cert))
             self.assertEqual(self.mod.inspect_bytes(patched), {
                 "ineligible": 0,
                 "inexigible": 2,
