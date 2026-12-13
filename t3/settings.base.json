@@ -10,7 +10,7 @@
     },
     {
       "provider": "codex",
-      "model": "gpt-6.2-sol"
+      "model": "gpt-6.1-sol"
     },
     {
       "provider": "codex",
@@ -22,7 +22,7 @@
     },
     {
       "provider": "pi",
-      "model": "openai-codex/gpt-6.2-sol"
+      "model": "openai-codex/gpt-6.1-sol"
     },
     {
       "provider": "antigravity",
@@ -31,6 +31,14 @@
     {
       "provider": "antigravity_antigravitywork",
       "model": "gemini-4-neon"
+    },
+    {
+      "provider": "pi",
+      "model": "openai-codex/gpt-6.3-astra"
+    },
+    {
+      "provider": "pi_freehand",
+      "model": "openai-codex/gpt-6.3-astra"
     }
   ],
   "providerModelPreferences": {
@@ -130,6 +138,7 @@
     "pi": {
       "hiddenModels": [],
       "modelOrder": [
+        "openai-codex/gpt-6.3-astra",
         "openai-codex/gpt-6.2-sol",
         "openai-codex/gpt-6.2-astra",
         "openai-codex/gpt-6.1-sol",
@@ -526,6 +535,12 @@
         "openrouter/unbiased/pareto-26.10-preview"
       ]
     },
+    "pi_freehand": {
+      "hiddenModels": [],
+      "modelOrder": [
+        "openai-codex/gpt-6.3-astra"
+      ]
+    },
     "codex": {
       "hiddenModels": [
         "claude-sonnet-5-5",
@@ -721,7 +736,31 @@
       ],
       "enabled": true,
       "config": {
-        "binaryPath": "pi"
+        "binaryPath": "pi",
+        "launchArgs": "--model openai-codex/gpt-6.3-astra --thinking high"
+      }
+    },
+    "pi_freehand": {
+      "driver": "pi",
+      "displayName": "Pi Freehand",
+      "environment": [
+        {
+          "name": "CLIPROXY_API_KEY",
+          "value": "",
+          "sensitive": true,
+          "valueRedacted": true
+        },
+        {
+          "name": "SPACEHUB_MCP_TOKEN",
+          "value": "",
+          "sensitive": true,
+          "valueRedacted": true
+        }
+      ],
+      "enabled": true,
+      "config": {
+        "binaryPath": "pi",
+        "launchArgs": "--model openai-codex/gpt-6.3-astra --thinking high --no-extensions -e builtin:codemode -e builtin:tool-search -e builtin:mcp -e ~/agent-config/t3/pi-freehand/index.ts --exclude-tools read,write,edit,grep,find,ls --freehand"
       }
     },
     "antigravity": {

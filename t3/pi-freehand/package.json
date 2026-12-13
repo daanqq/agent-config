@@ -1,0 +1,8 @@
+{
+  "name": "t3-pi-freehand",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pi-freehand": "https://codeload.github.com/Whamp/pi-freehand/tar.gz/ca6b0fa95812c1e2be7d2dcd682d26cf2704c969"
+  }
+}
