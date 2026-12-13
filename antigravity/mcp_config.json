@@ -33,27 +33,11 @@
     },
     "sph-issues": {
       "command": "sph-issues-mcp",
-      "args": [],
-      "tools": {
-        "get_issue": {
-          "eager": true
-        },
-        "find_issues": {
-          "eager": true
-        }
-      }
+      "args": []
     },
     "session-log": {
       "command": "session-log-mcp",
-      "args": [],
-      "tools": {
-        "sessions_search": {
-          "eager": true
-        },
-        "sessions_read": {
-          "eager": true
-        }
-      }
+      "args": []
     }
   }
 }

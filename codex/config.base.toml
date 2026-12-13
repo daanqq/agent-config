@@ -1,7 +1,6 @@
 mcp_oauth_credentials_store = "file"
-model = "gpt-6.1-terra"
+model = "gpt-6.3-astra"
 model_provider = "cliproxy"
-# Moved here from ~/.codex/AGENTS.md, which now links to the shared pi instructions in agent-config.
 model_reasoning_effort = "high"
 personality = "pragmatic"
 plan_mode_reasoning_effort = "medium"

@@ -2,21 +2,11 @@
   "disabled-tools": {
     "PreToolUse": [
       {
-        "matcher": "^(invoke_subagent|define_subagent|manage_subagents|send_message)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"Built-in Antigravity subagent tools are disabled in T3 Code due to ACP permission timeouts. Use T3 delegate_task instead.\"}'",
-            "timeout": 5
-          }
-        ]
-      },
-      {
         "matcher": "^schedule$",
         "hooks": [
           {
             "type": "command",
-            "command": "printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"Built-in schedule tool is disabled in T3 Code. Do not poll t3_thread_wait in a loop to wait on another thread longer than 1-2 minutes; use T3 schedule_task with a 5-10 min interval or a one-shot t3_thread_send asking the target thread to notify you on completion.\"}'",
+            "command": "printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"Built-in schedule tool is disabled in T3 Code; use T3 schedule_task instead.\"}'",
             "timeout": 5
           }
         ]

@@ -7,9 +7,12 @@ const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const args = new Set(process.argv.slice(2));
 const devMode = args.has("--dev");
 
-const runtimeDirectories = [resolve(agentDir, "extensions")];
-const devDirectories = [
+const runtimeDirectories = [
   resolve(agentDir, "extensions"),
+  resolve(agentDir, "../../t3/pi-freehand"),
+];
+const devDirectories = [
+  ...runtimeDirectories,
   resolve(agentDir, "extensions", "background-terminals"),
   resolve(agentDir, "extensions", "firecrawl-search"),
   resolve(agentDir, "extensions", "subagents"),
