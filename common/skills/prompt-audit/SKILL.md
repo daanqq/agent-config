@@ -1,6 +1,7 @@
 ---
 name: prompt-audit
-description: Audit and prune agent instruction files (AGENTS.md, CLAUDE.md, GEMINI.md, local rules, project skills) for stale references, contradictions, environment caches, model no-ops, and context bloat. Use when asked to audit, trim, or optimize project agent context.
+description: Read-only audit of a project's agent instruction files (AGENTS.md, CLAUDE.md, GEMINI.md, rules, skills) for staleness, contradictions, and context bloat.
+disable-model-invocation: true
 ---
 
 Read-only audit of a project's agent instruction files. Produce a prioritized report and proposed unified diffs; do not modify instruction files unless the user explicitly asks to apply changes.

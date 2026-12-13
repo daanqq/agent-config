@@ -1,6 +1,6 @@
 ---
 name: mr-echat
-description: Commit, push, and create or update one or several linked EChat GitLab merge requests (feature/T- or task/T- branches) from a natural-language request. Use when the user asks to publish changes as an EChat MR or update its text, or when task-to-mr reaches its publish step. Not for Space services (mr-space), a commit without an MR, or reviewing an MR.
+description: Commit, push, and create/update linked EChat GitLab MRs. Use when asked to publish an EChat MR, update its text, or in task-to-mr publish. Not for Space (mr-space), plain commits, or MR review.
 argument-hint: "<what to do, optionally including repository paths>"
 compatibility: Requires Git, Python 3.10+, glab, an authenticated GitLab account, and pi with the openai-codex provider.
 ---
@@ -18,6 +18,20 @@ Complete the requested commit, push, and GitLab MR workflow. Interpret `$ARGUMEN
 - Do not expose credentials in commands, output, generated files, or process arguments.
 - Do not use `context: fork`: the current conversation is evidence for intent and checks.
 - If the user requests a partial file scope, require those files to be staged before preparation. Do not rewrite an existing index to manufacture a scope; the deterministic scope rule below remains authoritative.
+
+## T3 and service remotes
+
+Resolve the service repository before any publication. Check its origin and
+target against the prepared state. A GitHub metarepository cannot identify a
+nested GitLab project by branch or MR number alone. Use T3 PR and CI tools
+when they can address the verified GitLab target. If a tool lacks service
+routing, use this workflow's repository-bound helper under the publication
+grant where the active harness permits it. If that path is unavailable, stop
+before pushing and explain the routing conflict. Never try the root as a fallback.
+
+After each successful ship, immediately link the returned full GitLab MR URL
+with `link_pull_request`, including updates and each member of a batch.
+For pipeline monitoring use the caller's handoff policy.
 
 ## Prepare
 
@@ -79,28 +93,26 @@ python3 "$SKILL_ROOT/scripts/mr_echat.py" generate \
 
 Pass `--title` only when the user supplied a title; the helper appends ` #T-<id>` once. For missing or empty required output tags, the helper saves the response in its workspace and makes one format-correction attempt. When the Codex quota is exhausted (`usage limit`, `429`, `Too Many Requests`, or `exceeded retry limit`), the helper itself repeats the request on `openrouter/anthropic/claude-haiku-5.5:low`; the `model` field of the result names the model that wrote the text, so report a fallback. Other errors are not retried. Stop and report the error if generation fails; do not compose the texts yourself. The result's `warnings` lists cheap text checks (an em dash that is not spaced or that remained after the helper replaced spaced ones outside code with a hyphen, words mixing Cyrillic and Latin, fallback model); fix every listed item in `title_path` or `description_path` before showing or shipping the text.
 
-## Confirm once before writes
+## Check generated text before ship
 
-Before commit, push, or GitLab modification, show the user:
+Invoking this skill directly authorizes commit, normal push, and GitLab MR create/update without an extra confirmation step (`needs-force-with-lease` still requires explicit confirmation).
 
-- repository and branch;
-- exact scope (`staged`, `all`, or `commits`) and included paths;
-- commit or MR title when a commit or a new MR will be created;
-- whether the workflow will create or update an MR;
-- target branch when known;
-- the generated MR description.
+Before running `ship`, check `title_path` and `description_path`:
 
-Ask for one explicit confirmation covering commit, push, and MR create/update. Invoking this skill, by the user or by the model, authorizes preparation, but not these writes without this confirmation. Under [`task-to-mr`](../task-to-mr/SKILL.md), its invocation is this confirmation, for a batch too: check and correct the generated text as below, ship without asking, and list these items in its report. `needs-force-with-lease` still requires asking. Check that `description_path` describes the final MR as a whole against the target branch and does not narrate intermediate edits or removals of branch-only details between commits. If you find the generated text inaccurate, apply your corrections to `title_path` and `description_path` before showing it, and name what you changed: the confirmation must cover the exact text that ships, because a published commit title can only be fixed with a force push. When the user asks for text changes, edit `title_path` or `description_path` from the `generate` result directly by absolute path, without `cd` into the workspace (`ship` and `cleanup` refuse to run from inside it), keeping the ` #T-<id>` title suffix, and show the result again.
+- confirm `description_path` describes the final MR as a whole against the target branch and does not narrate intermediate edits or removals of branch-only details between commits;
+- fix every item listed in `generate`'s `warnings` and any factual inaccuracies by editing `title_path` or `description_path` directly by absolute path (without `cd` into the workspace, keeping the ` #T-<id>` title suffix).
+
+When the user later asks for text changes, edit `title_path` or `description_path` (or rerun `prepare` + `generate`) and `ship` directly.
 
 ## Ship
 
-After confirmation, run once:
+Run once:
 
 ```bash
 python3 "$SKILL_ROOT/scripts/mr_echat.py" ship --state <state_path>
 ```
 
-It commits when `included_paths` is non-empty, pushes, rechecks the branch and pushed commit, creates or updates the MR, and removes this run's workspace. If it reports that the repository state changed after preparation, prepare, generate, and confirm again.
+It commits when `included_paths` is non-empty, pushes, rechecks the branch and pushed commit, creates or updates the MR, and removes this run's workspace. If it reports that the repository state changed after preparation, prepare, generate, check the text, and ship again.
 
 If it reports `needs-force-with-lease`, explain that the remote branch contains commits absent locally and ask for a separate confirmation. Only then run:
 
@@ -112,15 +124,15 @@ python3 "$SKILL_ROOT/scripts/mr_echat.py" ship \
 
 Never use plain `--force`.
 
-Report the MR URL, target branch, commit SHA, committed paths, and preserved local changes from the `ship` result. When `ship` fails, the workspace is retained: report the error and the workspace path. A rerun after fixing the cause does not create a second commit. If the MR was published manually outside `ship`, remove the retained state directory with `python3 "$SKILL_ROOT/scripts/mr_echat.py" cleanup --state <state_path> --force`.
+Report the MR URL, repository, branch, target branch, commit SHA, scope (`staged`, `all`, or `commits`), committed paths, title (when created), and preserved local changes from the `ship` result. When `ship` fails, the workspace is retained: report the error and the workspace path. A rerun after fixing the cause does not create a second commit. If the MR was published manually outside `ship`, remove the retained state directory with `python3 "$SKILL_ROOT/scripts/mr_echat.py" cleanup --state <state_path> --force`.
 
 ## Several merge requests
 
 When the request covers several MRs, run each step for every working copy before moving to the next step:
 
 1. Run `prepare`, then write each `notes.md` and run all `generate` calls in parallel. Stop the whole batch when any of them fails.
-2. Show one summary with the confirmation items of every MR and state that each MR will get links to the others. Ask for one confirmation covering the whole batch.
-3. Run `ship` for one MR at a time. Stop the batch at the first failure and report which MRs were already published. When one MR needs `--force-with-lease`, ask for that confirmation and continue the batch only if the user approves.
+2. Check and fix every generated title and description under "Check generated text before ship".
+3. Run `ship` for one MR at a time without asking for extra confirmation. Stop the batch at the first failure and report which MRs were already published. When one MR needs `--force-with-lease`, ask for that confirmation and continue the batch only if the user approves.
 4. After every MR is published, add the mutual links:
 
    ```bash
@@ -138,13 +150,15 @@ Report every MR with the fields listed in Ship.
 When the request only asks to link MRs that already exist, for example after a task was published in several repositories, skip `prepare`, `generate`, and `ship`. `link` does not check the branch name, commit, or push; it finds the open MR of each repository's current branch.
 
 1. Resolve every requested repository under Boundaries. Each must be on the source branch of its MR.
-2. List the MRs without writing:
+2. Check the target MRs with `--dry-run`, then run without `--dry-run`:
 
    ```bash
    python3 "$SKILL_ROOT/scripts/mr_echat.py" link --dry-run \
      --repo <repository-1> \
      --repo <repository-2>
+   python3 "$SKILL_ROOT/scripts/mr_echat.py" link \
+     --repo <repository-1> \
+     --repo <repository-2>
    ```
 
-3. Show the found MR URLs and state that only the related block of each description will be rewritten. Ask for one confirmation.
-4. Run the same command without `--dry-run`, then report the linked MR URLs.
+3. Report the linked MR URLs.

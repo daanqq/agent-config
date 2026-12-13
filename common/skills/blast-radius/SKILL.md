@@ -1,6 +1,6 @@
 ---
 name: blast-radius
-description: Finds behavior outside a diff that a change could break and proves the load-bearing safety fact with the cheapest executable check. Use proactively whenever you judge a change's size or reach could cause regressions outside the diff, when asked what a change could break, when reviewing a high-risk diff, or before shipping changes to shared state, protocols, lifecycle code, or external boundaries.
+description: Find out-of-diff regressions with executable proof. Use proactively when reach risks breakage, on high-risk diffs, shared-state/protocol/lifecycle/boundary edits, or when asked what could break.
 license: LICENSE
 metadata:
   source: https://github.com/cursor/plugins/tree/57fc467a229cf2853329f19c9e6a9fd83ddc2ea2/pstack/skills/blast-radius

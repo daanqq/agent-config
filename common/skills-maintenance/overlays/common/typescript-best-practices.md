@@ -2,7 +2,7 @@
 
 ## Preserve
 
-- Keep automatic invocation for reading, writing, reviewing, or refactoring TypeScript and TSX.
+- Limit automatic invocation to complex types, narrowing, generics, public contracts and API design.
 - Apply concrete local rules directly without requiring separate Cursor principle skills.
 - Preserve boundary validation, schema-derived types, honest state modeling, narrowing hierarchy, cast avoidance, exhaustive unions, object arguments where appropriate, real tests, and structured telemetry.
 - Retain and update the local `references/patterns.md` examples, the bundled license, and shared Claude Code and Pi metadata.

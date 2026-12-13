@@ -422,6 +422,30 @@ DISCUSSIONS_PER_PAGE = 100
 MAX_DISCUSSION_PAGES = 100
 
 
+def compact_head_pipeline(raw: Any, head_sha: str) -> dict[str, Any] | None:
+    """Keep compact GitLab head_pipeline fields and whether it matches head_sha."""
+    if not isinstance(raw, dict):
+        return None
+    sha = str(raw.get("sha") or "").strip() or None
+    status = str(raw.get("status") or "").strip() or None
+    web_url = str(raw.get("web_url") or "").strip() or None
+    return {
+        "id": raw.get("id"),
+        "status": status,
+        "sha": sha,
+        "web_url": web_url,
+        "matches_head": bool(sha) and sha == head_sha,
+    }
+
+
+def _is_green_head_pipeline(head_pipeline: dict[str, Any] | None) -> bool:
+    return (
+        isinstance(head_pipeline, dict)
+        and head_pipeline.get("status") == "success"
+        and head_pipeline.get("matches_head") is True
+    )
+
+
 def compact_discussions(raw: Sequence[Any]) -> list[dict[str, Any]]:
     """Keep non-system notes of each discussion in a compact form."""
     result: list[dict[str, Any]] = []
@@ -650,10 +674,22 @@ def verification_commands(path: Path, fallback_root: Path | None = None) -> dict
             "Report them as not run instead of guessing binary paths."
         )
         return result
+    symlinked_from_fallback = (
+        modules == path
+        and fallback_root is not None
+        and (path / "node_modules").is_symlink()
+        and (fallback_root / "node_modules").is_dir()
+        and (path / "node_modules").resolve() == (fallback_root / "node_modules").resolve()
+    )
     if modules != path:
         notes.append(
             f"node_modules resolves only in the source repository {modules}, not in the reviewed checkout: "
             "its packages may not match the reviewed lockfile, and imports may fail to resolve. Report any such failure."
+        )
+    elif symlinked_from_fallback:
+        notes.append(
+            f"node_modules in the reviewed checkout is symlinked to the source repository {fallback_root / 'node_modules'}: "
+            "its packages may not match the reviewed lockfile. Report any mismatch or resolution failure."
         )
     declared = {
         name
@@ -816,17 +852,62 @@ def _detect_skipped_postinstall(worktree: Path) -> dict[str, Any] | None:
     }
 
 
-def mr_verification(worktree: Path, source_repo: Path, *, install_dependencies: bool, install_timeout: float) -> dict[str, Any] | None:
+def _link_source_node_modules(worktree: Path, source_repo: Path) -> bool:
+    """Symlink source_repo/node_modules into worktree when the worktree has none."""
+    worktree_modules = worktree / "node_modules"
+    source_modules = source_repo / "node_modules"
+    if (
+        worktree.resolve() == source_repo.resolve()
+        or worktree_modules.exists()
+        or worktree_modules.is_symlink()
+        or not source_modules.is_dir()
+    ):
+        return False
+    try:
+        worktree_modules.symlink_to(source_modules.resolve(), target_is_directory=True)
+    except OSError:
+        return False
+    return True
+
+
+def mr_verification(
+    worktree: Path,
+    source_repo: Path,
+    *,
+    install_dependencies: bool,
+    install_timeout: float,
+    head_pipeline: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
     verification = verification_commands(worktree, source_repo)
+    if verification is None:
+        return None
+    if _is_green_head_pipeline(head_pipeline):
+        if _link_source_node_modules(worktree, source_repo):
+            verification = verification_commands(worktree, source_repo) or verification
+        verification["install"] = {"status": "skipped", "reason": "green_head_pipeline"}
+        sha = head_pipeline.get("sha") if isinstance(head_pipeline, dict) else None
+        web_url = head_pipeline.get("web_url") if isinstance(head_pipeline, dict) else None
+        details = ", ".join(part for part in (sha, web_url) if part)
+        suffix = f" ({details})" if details else ""
+        verification["notes"].insert(
+            0,
+            f"MR CI head_pipeline is already success on this head_sha{suffix}; skipped npm ci in the review worktree. "
+            "Local npm checks are not required unless investigating a specific defect or uncovered check.",
+        )
+        return verification
     if (
         not install_dependencies
-        or verification is None
         or verification["package_manager"] != "npm"
         or not (worktree / "package-lock.json").is_file()
         or (worktree / "node_modules").exists()
+        or (worktree / "node_modules").is_symlink()
     ):
+        if _link_source_node_modules(worktree, source_repo):
+            verification = verification_commands(worktree, source_repo) or verification
         return verification
     install = install_review_dependencies(worktree, timeout=install_timeout)
+    if install["status"] != "installed":
+        _link_source_node_modules(worktree, source_repo)
     verification = verification_commands(worktree, source_repo) or verification
     verification["install"] = install
     if install["status"] == "installed":
@@ -1012,6 +1093,7 @@ def prepare_mr(
                     raise
             merge_base_sha = merge_base(worktree, "HEAD", base_fetch_ref)
             head_sha = git_text(worktree, "rev-parse", "HEAD")
+            head_pipeline = compact_head_pipeline((metadata or {}).get("head_pipeline"), head_sha)
             previous_review, history_warning = load_previous_review(ref, worktree, head_sha)
             if history_warning:
                 warnings.append(history_warning)
@@ -1044,6 +1126,7 @@ def prepare_mr(
                         source_repo,
                         install_dependencies=install_dependencies,
                         install_timeout=install_timeout,
+                        head_pipeline=head_pipeline,
                     ),
                     "mr": {
                         "url": ref.url,
@@ -1055,6 +1138,7 @@ def prepare_mr(
                         "source_branch": source_branch,
                         "target_branch": target_branch,
                         "web_url": (metadata or {}).get("web_url") or ref.url,
+                        "head_pipeline": head_pipeline,
                         "discussions": discussions,
                     },
                     **({"previous_review": previous_review} if previous_review else {}),
@@ -1148,6 +1232,14 @@ def render_context_markdown(context: dict[str, Any]) -> str:
                 f"- In-scope files: {len(target['file_sets']['in_scope'])}",
             ]
         )
+        head_pipeline = (target.get("mr") or {}).get("head_pipeline")
+        if isinstance(head_pipeline, dict):
+            status = head_pipeline.get("status") or "unknown"
+            sha = head_pipeline.get("sha")
+            match_text = "matches head_sha" if head_pipeline.get("matches_head") else "differs from head_sha"
+            sha_part = f" (`{sha}`, {match_text})" if sha else f" ({match_text})"
+            url_part = f", {head_pipeline['web_url']}" if head_pipeline.get("web_url") else ""
+            lines.append(f"- Head pipeline: `{status}`{sha_part}{url_part}")
         if target.get("status"):
             lines.extend(["", "```text", target["status"], "```"])
         if target.get("untracked_files"):
@@ -1292,6 +1384,9 @@ def cleanup_workspace(path: Path, *, dry_run: bool = False, ignore_errors: bool 
             refs = [str(ref) for ref in item.get("refs", [])]
             if any(not ref.startswith(expected_prefix) for ref in refs):
                 raise ReviewError(f"Refusing to delete unowned Git ref in manifest for {worktree}")
+            node_modules = worktree / "node_modules"
+            if node_modules.is_symlink():
+                node_modules.unlink(missing_ok=True)
             if source_repo.exists():
                 with repo_lock(lock_root, source_repo):
                     result = git(source_repo, "worktree", "remove", "--force", str(worktree), timeout=60, check=False)

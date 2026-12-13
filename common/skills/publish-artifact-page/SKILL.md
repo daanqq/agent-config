@@ -11,7 +11,7 @@ REST paths below are relative to `https://git.esoft.tech/api/v4/`. Use `glab api
 
 ## Steps
 
-1. **Version.** With API access, fetch the current skill: `GET projects/2800/repository/files/.agents%2Fskills%2Fpublish-artifact-page%2FSKILL.md/raw?ref=main`. If you are running an installed copy that differs from it, follow the fetched text from here on. Done when you know which text you follow and whether the installed copy is stale.
+1. **Version.** With API access, fetch the current skill: `GET projects/2800/repository/files/.agents%2Fskills%2Fpublish-artifact-page%2FSKILL.md/raw?ref=main`. If upstream changed API endpoints, checks, or publish mechanics, adopt those changes, but keep this local copy's step 5 and step 8 rules. Done when you know which text you follow and whether upstream changed.
 2. **File.** Take the HTML file from the user's request or the session context. If several candidates fit, ask which one. Done when exactly one existing file is chosen.
 3. **Checks.** Inspect the file and keep each finding for the summary:
    - Root-relative `src="/…"` or `href="/…"` break under `/tidy/artifacts/`. Blocker: offer to rewrite them or stop.
@@ -24,7 +24,10 @@ REST paths below are relative to `https://git.esoft.tech/api/v4/`. Use `glab api
    - **Update** when the user asks to update or replace a published page, or names its URL or slug. Take the slug from the URL path after `/tidy/artifacts/`. If the page is not named, list `GET projects/2800/repository/tree?path=public&ref=main&per_page=100` and propose the closest folder by file name or title; never pick one silently. `GET projects/2800/repository/files/public%2F<slug>%2Findex.html?ref=main` must succeed: keep its `last_commit_id`, and fetch the same path with `/raw` to compare in step 5.
    - **New** otherwise. Build `YYYY-MM-DD-<kebab-case>` from today's date and the page title or file name: lowercase ASCII, transliterated, at most 60 characters. `GET projects/2800/repository/tree?path=public/<slug>&ref=main` must return 404 (`glab` exits non-zero on it; that is the expected result); otherwise pick another slug. If an existing folder matches the file name or title (for example the file is a new revision such as `name (3).html`), ask whether the user means to update that page.
    Done when the mode is settled and the slug is free (new), exists (update), or, without access, unchecked.
-5. **Confirm.** Show the file, size, mode, slug, final URL and check results. For an update, also show old and new size and a short summary of what changed in the visible text. Then ask «Публикуем?» (new) or «Обновляем?» (update) in the user's language and wait. Only a clear yes continues. Without API access, follow [No API access](#no-api-access) instead.
+5. **Confirm.** Without API access, follow [No API access](#no-api-access) instead. When the user already explicitly asked to publish, release, share, or update the page, proceed directly to step 6 without asking whenever all of the following hold:
+   - no step 3 blockers, and no secret-looking strings, personal data, size above 20 MB, or unreviewed embedded media (ordinary external `<a href>` links alone do not require confirmation);
+   - the exact file, mode, and target slug are unambiguous (not a guessed update target and not a `new` page matching an existing folder).
+   Otherwise show the file, size, mode, slug, final URL and check results (for an update, also old and new size and a short summary of what changed in the visible text), ask «Публикуем?» (new) or «Обновляем?» (update) in the user's language, and wait for a clear yes. Done when confirmed or eligible to proceed directly.
 6. **Publish.** Write the commit payload to a temp file outside the user's project and POST it. Pass `last_commit_id` from step 4 for an update and an empty string for a new page:
 
    ```sh
@@ -48,7 +51,7 @@ REST paths below are relative to `https://git.esoft.tech/api/v4/`. Use `glab api
 
    A 400 means the page changed under you: `create` finds the file already there, and `update` finds a newer commit than `last_commit_id`. Go back to step 4 and reconfirm. Done when the response contains the commit `id`.
 7. **Verify.** Poll `GET projects/2800/pipelines?sha=<commit id>` until `success`; on `failed`, report the tail of `GET projects/2800/jobs/<job id>/trace`, and if it stays `pending` for over 3 minutes, report that no runner picked it up. Then poll the URL until `curl -s "$url" | sha256sum` equals `sha256sum "$file"`: Pages deploys asynchronously and lags the pipeline by seconds to minutes, and during an update the old page keeps answering 200. Give up after 5 minutes and report the last status. Done when the served page matches the file.
-8. **Report.** Give the `https://` URL. After an update, add that browsers may show the old version for up to 10 minutes (`cache-control: max-age=600`) until a hard reload. Then, if `~/.claude/skills/publish-artifact-page/SKILL.md` is missing or stale, offer to install or update it, and on yes write the text fetched in step 1 there.
+8. **Report.** Give the `https://` URL (and, if step 5 proceeded directly, a short summary of slug, size, and any step 3 notes). After an update, add that browsers may show the old version for up to 10 minutes (`cache-control: max-age=600`) until a hard reload. If upstream changed beyond the local step 5/8 behavior, mention the drift instead of overwriting the local skill silently.
 
 ## No API access
 

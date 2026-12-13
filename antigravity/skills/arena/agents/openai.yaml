@@ -1,5 +1,3 @@
 interface:
   display_name: "Arena"
   short_description: "Compare N parallel designs or implementations and synthesize the best one."
-policy:
-  allow_implicit_invocation: false

@@ -1,0 +1,3 @@
+interface:
+  display_name: "DeepSeeks"
+  short_description: "Fan out disjoint research slices to DeepSeek Flash workers and synthesize losslessly."

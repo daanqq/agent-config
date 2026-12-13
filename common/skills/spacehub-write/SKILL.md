@@ -54,6 +54,9 @@ argument names are not guessable (`update_artifact` takes `artifact_id`, not
 - **`Merge requests` artifact.** It holds only MR URLs, one per line, no
   captions. `update_artifact` takes the full text: the existing lines plus each
   missing URL.
+- **URL format.** Always link SpaceHub entities as
+  `https://spacehub.esoft.tech/entity/<ID>` (for `T-*`, `J-*`, `EPIC-*`), never
+  `/issue/` or `/issues/`.
 - **T3 `link_issue`.** The T3 Code `link_issue` tool supports only GitHub
   issues; never call it for SpaceHub tasks or works (`T-*`, `J-*`,
   `spacehub.esoft.tech`). Include the SpaceHub task link in your reply text and

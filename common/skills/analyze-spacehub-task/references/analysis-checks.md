@@ -22,3 +22,7 @@ labeled unmeasured.
 Why: in T-2394 the first analysis stated that the iOS menu opened above the
 selection after "checking pixels"; the coordinates showed it below, and the
 recommendation weakened only after the user asked.
+
+## Mobile WebView native APIs
+
+Before estimating or designing custom UI over a mobile WebView, run a short read-only spike on native OS capabilities (`UIMenuBuilder`, `ActionMode`, native code, and `react-native-webview` patches).

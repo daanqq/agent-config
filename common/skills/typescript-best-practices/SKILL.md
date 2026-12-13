@@ -1,6 +1,6 @@
 ---
 name: typescript-best-practices
-description: Applies concrete TypeScript type, boundary, API, and test rules when reading, writing, reviewing, or refactoring .ts and .tsx files. Use to model state honestly, remove unchecked casts, derive types from authoritative schemas, and keep external validation at boundaries.
+description: Use for complex TypeScript types, narrowing, generics, public contracts or API design in implementation and review. Skip routine TS and TSX edits.
 license: LICENSE
 metadata:
   source: https://github.com/cursor/plugins/tree/57fc467a229cf2853329f19c9e6a9fd83ddc2ea2/pstack/skills/typescript-best-practices

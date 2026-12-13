@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=10}"
+
 usage() {
   cat <<'EOF'
 Usage: checkout.sh <repo> [options]
@@ -210,16 +213,32 @@ repo="$parsed_repo"
 
 cache_root="${LIBRARIAN_CACHE_ROOT:-$HOME/.cache/checkouts}"
 checkout_path="$cache_root/$host/$org/$repo"
-origin_url="https://$host/$org/$repo.git"
+ssh_url="git@$host:$org/$repo.git"
+https_url="https://$host/$org/$repo.git"
+origin_url="$ssh_url"
 
 mkdir -p "$(dirname "$checkout_path")"
 
 if [[ ! -d "$checkout_path/.git" ]]; then
+  if [[ -e "$checkout_path" ]]; then
+    echo "error: checkout path exists and is not a git repository: $checkout_path" >&2
+    exit 3
+  fi
   clone_args=(--filter=blob:none)
   if (( shallow == 1 )); then
     clone_args+=(--depth=1)
   fi
-  git clone "${clone_args[@]}" "$origin_url" "$checkout_path" >/dev/null
+  if ssh_err="$(git clone "${clone_args[@]}" "$ssh_url" "$checkout_path" 2>&1 >/dev/null)"; then
+    origin_url="$ssh_url"
+  else
+    rm -rf "$checkout_path"
+    if git clone "${clone_args[@]}" "$https_url" "$checkout_path" >/dev/null; then
+      origin_url="$https_url"
+    else
+      printf '%s\n' "$ssh_err" >&2
+      exit 1
+    fi
+  fi
   clone_state="cloned"
 else
   clone_state="existing"
@@ -230,14 +249,14 @@ if [[ ! -d "$checkout_path/.git" ]]; then
   exit 3
 fi
 
-if ! git -C "$checkout_path" remote get-url origin >/dev/null 2>&1; then
-  git -C "$checkout_path" remote add origin "$origin_url"
-fi
-
-# If remote URL changed (e.g. host shorthand), normalize to canonical HTTPS URL.
 current_origin="$(git -C "$checkout_path" remote get-url origin 2>/dev/null || true)"
-if [[ "$current_origin" != "$origin_url" ]]; then
+if [[ -z "$current_origin" ]]; then
+  git -C "$checkout_path" remote add origin "$origin_url"
+  current_origin="$origin_url"
+elif [[ "$current_origin" != "$ssh_url" && "$current_origin" != "$https_url" ]]; then
+  # Normalize non-canonical remotes without overwriting a working SSH or HTTPS origin.
   git -C "$checkout_path" remote set-url origin "$origin_url"
+  current_origin="$origin_url"
 fi
 
 last_fetch_file="$checkout_path/.git/librarian-last-fetch"
@@ -260,7 +279,27 @@ update_state="skipped"
 ff_state="not-attempted"
 
 if (( needs_update == 1 )); then
-  git -C "$checkout_path" fetch --prune --tags origin >/dev/null
+  if ! fetch_err="$(git -C "$checkout_path" fetch --prune --tags origin 2>&1 >/dev/null)"; then
+    alt_url=""
+    if [[ "$current_origin" == "$https_url" ]]; then
+      alt_url="$ssh_url"
+    elif [[ "$current_origin" == "$ssh_url" ]]; then
+      alt_url="$https_url"
+    fi
+    if [[ -n "$alt_url" ]]; then
+      git -C "$checkout_path" remote set-url origin "$alt_url"
+      if git -C "$checkout_path" fetch --prune --tags origin >/dev/null 2>&1; then
+        current_origin="$alt_url"
+      else
+        git -C "$checkout_path" remote set-url origin "$current_origin"
+        printf '%s\n' "$fetch_err" >&2
+        exit 1
+      fi
+    else
+      printf '%s\n' "$fetch_err" >&2
+      exit 1
+    fi
+  fi
   echo "$now_epoch" > "$last_fetch_file"
   update_state="fetched"
 

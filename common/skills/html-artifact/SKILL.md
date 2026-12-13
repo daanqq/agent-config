@@ -1,7 +1,6 @@
 ---
 name: html-artifact
-description: Single-file HTML overview of code changes for a team, optionally opened by validation screenshots or a before/after recording.
-disable-model-invocation: true
+description: Build a single-file HTML overview of code changes for a team (optionally with validation screenshots/video). Use only when the user asks for an HTML artifact («html артефакт»).
 ---
 
 # HTML artifact

@@ -65,35 +65,36 @@ MR and unresolved count, and `/tmp/mr-review.json` contains every item from
 
 ## 3. Triage every discussion
 
-For each unresolved discussion, read all replies, the positioned file context, and the MR diff against the target branch. Classify it as exactly one of:
+Verify before implementing (technical correctness over compliance): never assume a reviewer comment (human or bot) must become a code edit merely because its mechanism is technically real. For each unresolved discussion, read all replies, the positioned file context, and the MR diff against the target branch, and check four materiality gates: (1) introduced or worsened by this MR, (2) realistic reachable trigger in this codebase, (3) material impact (real bug, contract/security/data-loss risk, or documented standard violation), and (4) proportionate effort-to-reward (fix and tests do not add defensive bloat or complexity beyond the risk). Classify it as exactly one of:
 
-- **Mechanical and valid:** one behavior-preserving interpretation is evident from code and repository conventions. Examples: remove duplication, name a magic value, fix imports/types/formatting, use an established wrapper without changing semantics.
+- **Mechanical and valid:** one behavior-preserving, proportionate interpretation is evident from code and repository conventions and passes the materiality check. Examples: remove duplication, name a magic value, fix imports/types/formatting, use an established wrapper without changing semantics.
 - **Business:** it can change validation, permissions, persisted data, API/protocol/schema contracts, error codes or user-visible errors, dependency-failure handling, ordering, transaction behavior, or product behavior.
 - **Ambiguous:** more than one reasonable implementation exists or the reviewer proposes a direction without enough context. Treat this as business.
+- **Pushback / won't fix candidate:** technically real, but contrived, pre-existing outside the MR's scope, speculative ("what if in the future"), or poor effort-to-reward (adds defensive guards, abstractions, or tests disproportionate to the risk). Do not silently implement it: route it to the batched question with code evidence and a concise proposed reply arguing why skipping or deferring to a follow-up is better.
 - **Outdated or invalid:** current source already addresses it, its premise is false, or the proposed change would regress documented behavior.
 
-Do not classify from the comment text alone. A review suggestion becomes mechanical only after the current code and local conventions establish a single behavior-preserving fix. For any discussion touching API responses, error payloads or codes, or dependency-failure handling, record the contract before and after the change first; any change to response schema, status/error codes, or behavior when a dependency fails must be classified as **Business** and moved to the batched question before editing rather than treated as mechanical.
+Do not classify from the comment text alone. A review suggestion becomes mechanical only after the current code and local conventions establish a single behavior-preserving, proportionate fix. For any discussion touching API responses, error payloads or codes, or dependency-failure handling, record the contract before and after the change first; any change to response schema, status/error codes, or behavior when a dependency fails must be classified as **Business** and moved to the batched question before editing rather than treated as mechanical.
 
-**Completion criterion:** every unresolved discussion has a classification, evidence from current code, an explicit before-and-after contract check for any API-response, error, or dependency-failure discussion (with contract or failure-behavior changes routed to the batched question before editing), and either a concrete fix or a concrete question.
+**Completion criterion:** every unresolved discussion has a classification, evidence from current code, an explicit before-and-after contract check for any API-response, error, or dependency-failure discussion (with contract or failure-behavior changes routed to the batched question before editing), and either a concrete fix or a concrete question (including a proposed pushback reply for any `Pushback / won't fix candidate`).
 
 ## 4. Apply safe fixes and stop at product decisions
 
 1. Apply all valid mechanical fixes surgically. Search broadly before deleting or declaring anything unused.
-2. Do not change business or ambiguous behavior. Ask the user one batched question, covering every MR of the request, containing:
+2. Do not change business, ambiguous, or pushback/won't-fix discussions silently. Ask the user one batched question, covering every MR of the request, containing:
    - the discussion URL and reviewer request;
    - the current behavior;
-   - the plausible options and their consequences;
+   - the plausible options and their consequences (for pushback candidates, why skipping or a follow-up is better plus the proposed reply);
    - your recommended option.
 3. After the user decides, implement only the selected behavior.
 4. Do not add reactions, resolve threads, post replies, commit, push, rebase, or force-update unless the user explicitly requests that external write.
 
-**Completion criterion:** every valid mechanical discussion is fixed, every business/ambiguous discussion has an explicit user decision before implementation, and outdated/invalid discussions are documented rather than changed.
+**Completion criterion:** every valid mechanical discussion is fixed, every business/ambiguous/pushback discussion has an explicit user decision before implementation, and outdated/invalid or declined pushback discussions are documented rather than changed.
 
 ## 5. Verify the repair
 
 Run the narrowest relevant checks from repository instructions, then the broader typecheck/lint/test suite justified by the touched files. Always run `git diff --check` and inspect the complete diff against `origin/<source-branch>` for unrelated changes, apart from the pre-existing changes recorded in section 2.
 
-Map each discussion to one of: fixed, awaiting decision, or no change with reason. A passing build does not compensate for an unaccounted discussion.
+Map each discussion to one of: fixed, awaiting decision, or no change / won't fix with reason. A passing build does not compensate for an unaccounted discussion.
 
 **Completion criterion:** every discussion is accounted for, relevant checks have known results, the diff contains only review-driven changes, and skipped checks are reported with the exact reason.
 
@@ -129,7 +130,8 @@ Every unresolved discussion gets a response: a reaction, a reply, or both. Repor
   - the reviewer described a problem and the fix was chosen among options;
   - the fix is partial or deviates from the request or the task spec;
   - the fix adds decisions the reviewer did not state, such as fallbacks, TTLs, or failure behavior;
-  - the fix lands away from the commented line: another line, another file, or a removed block.
+  - the fix lands away from the commented line: another line, another file, or a removed block;
+  - the decision is pushback / won't fix (explain concisely with code evidence; do not add a thumbs-up).
 - Thumbs-up acknowledges only requests fully addressed by current code and verification evidence. Leave partial or unverified requests without a reaction and explain them in a reply.
 
 ### Link the diff when the fix is elsewhere
@@ -153,7 +155,7 @@ Each output row is `line_code`, path, `+new` or `-old` line number, and text. Li
     --hostname <host> --method POST -f name=thumbsup
   ```
 
-- Before posting a reply, read [`gitlab-write`](../gitlab-write/SKILL.md): every reply and amended note starts with its authorship label. Apply [unslop](../unslop/SKILL.md) to the draft. Write in the discussion's language, in the tone of a developer answering a colleague. Usually one short paragraph of 1-3 sentences is enough: what changed and, when needed, the evidence or remaining limitation. Add detail only when needed to answer the comment; skip report headings, method-call chains, and a recap of the reviewer's own explanation. Preserve material caveats and distinguish local changes from pushed changes; do not claim reviewer approval. End a reply about pushed changes with the short commit SHA; GitLab links it.
+- Before posting a reply, read [`gitlab-write`](../gitlab-write/SKILL.md): every reply and amended note starts with its authorship label. Write in the discussion's language, in the tone of a developer answering a colleague. Usually one short paragraph of 1-3 sentences is enough: what changed and, when needed, the evidence or remaining limitation. Add detail only when needed to answer the comment; skip report headings, method-call chains, and a recap of the reviewer's own explanation. Preserve material caveats and distinguish local changes from pushed changes; do not claim reviewer approval. End a reply about pushed changes with the short commit SHA; GitLab links it.
 - Show the exact draft to the user before posting, with a link to the discussion. Wait for approval so the user can suggest edits; a request to reply authorizes drafting, not immediate publication. If revised, show the updated draft and wait for approval again.
 - To reply inside the existing thread, use `POST projects/<project>/merge_requests/<iid>/discussions/<discussion-id>/notes` with `-f 'body=<reply>'`. Read existing replies before posting to avoid duplicates, and publish only the approved text. System notes such as "changed this line in version N of the diff" come from pushes, not from the reviewer.
 - To amend an already posted reply, for example to add diff links, use `PUT projects/<project>/merge_requests/<iid>/discussions/<discussion-id>/notes/<note-id>` with `-f 'body=<reply>'`. The amended text needs the same draft approval.

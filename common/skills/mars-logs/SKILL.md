@@ -1,6 +1,6 @@
 ---
 name: mars-logs
-description: Reads events and service, request, and plugin logs from the Mars admin panel (mars.esoft.cloud) through chrome-devtools. Use before pulling Mars events such as `users.userHasBeenFired` or `users.updatedInfo`, or any Mars log data.
+description: Reads events and service/request/plugin logs from Mars (mars.esoft.cloud) via chrome-devtools. Use only when the user asks for Mars logs/events or another skill (e.g. triage-incident) calls it.
 compatibility: Requires the chrome-devtools MCP server and the T3 Code `request_secret` tool. Works in Pi and Claude Code.
 ---
 

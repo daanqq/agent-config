@@ -30,10 +30,12 @@ class LibrarianCheckoutTests(unittest.TestCase):
         self.remotes = self.root / "remotes"
         self.remotes.mkdir()
 
-        # Map https://example.test/ -> local bare repos via temporary HOME .gitconfig
+        # Map SSH for example.test and HTTPS-only for fallback.test to local bare repos.
         gitconfig = self.home / ".gitconfig"
         gitconfig.write_text(
-            f"[url \"file://{self.remotes}/\"]\n\tinsteadOf = https://example.test/\n",
+            f'[url "file://{self.remotes}/"]\n'
+            f"\tinsteadOf = git@example.test:\n"
+            f"\tinsteadOf = https://fallback.test/\n",
             encoding="utf-8",
         )
 
@@ -57,6 +59,7 @@ class LibrarianCheckoutTests(unittest.TestCase):
             "HOME": str(self.home),
             "LIBRARIAN_CACHE_ROOT": str(self.cache),
             "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_SSH_COMMAND": "false",
         }
         if extra_env:
             env.update(extra_env)
@@ -100,6 +103,59 @@ class LibrarianCheckoutTests(unittest.TestCase):
         self.assertFalse(stale_clean.exists(), "clean checkout older than 30 days should be pruned")
         self.assertTrue(stale_dirty.exists(), "dirty checkout must never be pruned")
         self.assertTrue(recent.exists(), "fresh checkout within 30-day TTL must remain")
+
+    def test_uses_ssh_by_default_and_falls_back_to_https_without_clobbering_origin(self):
+        self.make_bare_repo("org/ssh-repo")
+        self.make_bare_repo("org/https-only")
+
+        ssh_res = self.invoke("https://example.test/org/ssh-repo", "--shallow", "--path-only")
+        self.assertEqual(ssh_res.returncode, 0, ssh_res.stderr)
+        ssh_checkout = Path(ssh_res.stdout.strip())
+        ssh_origin = subprocess.check_output(
+            ["git", "-C", str(ssh_checkout), "remote", "get-url", "origin"],
+            text=True,
+        ).strip()
+        self.assertEqual(ssh_origin, "git@example.test:org/ssh-repo.git")
+
+        https_res = self.invoke("https://fallback.test/org/https-only", "--shallow", "--path-only")
+        self.assertEqual(https_res.returncode, 0, https_res.stderr)
+        https_checkout = Path(https_res.stdout.strip())
+        https_origin = subprocess.check_output(
+            ["git", "-C", str(https_checkout), "remote", "get-url", "origin"],
+            text=True,
+        ).strip()
+        self.assertEqual(https_origin, "https://fallback.test/org/https-only.git")
+
+        # Subsequent refresh must keep working HTTPS origin instead of overwriting with broken SSH.
+        refresh_res = self.invoke("https://fallback.test/org/https-only", "--force-update", "--path-only")
+        self.assertEqual(refresh_res.returncode, 0, refresh_res.stderr)
+        after_origin = subprocess.check_output(
+            ["git", "-C", str(https_checkout), "remote", "get-url", "origin"],
+            text=True,
+        ).strip()
+        self.assertEqual(after_origin, "https://fallback.test/org/https-only.git")
+
+    def test_migrates_existing_broken_https_origin_to_working_ssh_on_fetch(self):
+        self.make_bare_repo("org/private-repo")
+        res = self.invoke("https://example.test/org/private-repo", "--shallow", "--path-only")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        checkout = Path(res.stdout.strip())
+
+        # Simulate an older checkout created before SSH-default that still points to non-working HTTPS.
+        gitconfig = self.home / ".gitconfig"
+        gitconfig.write_text(
+            gitconfig.read_text(encoding="utf-8")
+            + f'[url "file://{self.root}/missing-https/"]\n\tinsteadOf = https://example.test/\n',
+            encoding="utf-8",
+        )
+        run_git(checkout, "remote", "set-url", "origin", "https://example.test/org/private-repo.git")
+        refresh = self.invoke("https://example.test/org/private-repo", "--force-update", "--path-only")
+        self.assertEqual(refresh.returncode, 0, refresh.stderr)
+        origin = subprocess.check_output(
+            ["git", "-C", str(checkout), "remote", "get-url", "origin"],
+            text=True,
+        ).strip()
+        self.assertEqual(origin, "git@example.test:org/private-repo.git")
 
 
 if __name__ == "__main__":

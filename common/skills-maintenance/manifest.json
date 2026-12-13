@@ -30,17 +30,23 @@
       "url": "https://github.com/vercel-labs/agent-skills.git",
       "cache": "github.com/vercel-labs/agent-skills",
       "revision": "063bee94c3f4df8453406c830b0a7df0f2860278"
+    },
+    "t3code": {
+      "url": "https://github.com/pingdotgg/t3code.git",
+      "cache": "github.com/pingdotgg/t3code",
+      "revision": "c94657dc51e064fef3725427d283c3445448f669"
+    },
+    "ageev-ai": {
+      "url": "https://github.com/ageev/AI.git",
+      "cache": "github.com/ageev/AI",
+      "revision": "4da71e55e961f483d224151559ab9dcfdcb6fac7"
     }
   },
   "skills": {
     "common": {
       "task-worktree": {
         "tracking": "local",
-        "installed_hash": "dc037dcddaf365f897172e4636ee96586525798f785b360096166c28f605083f"
-      },
-      "task-worktree-transfer": {
-        "tracking": "local",
-        "installed_hash": "94c0b2d7e7b97b50031663c6468d954061502a57df1f48797a17f5f32e58f943"
+        "installed_hash": "7969ed827a101966fe3eac54c5162eaf13e392d474a6014b918260a97b60172b"
       },
       "grill-me": {
         "tracking": "overlay",
@@ -66,10 +72,6 @@
         "overlay": "overlays/common/teach.md",
         "installed_hash": "0028e2a4ca60d9b401e4fa81d7386f2f1ac48515b04d8c705a9bd147dc2d69f8"
       },
-      "unslop": {
-        "tracking": "local",
-        "installed_hash": "1e89e1bc7f7e70c7ba068d8a0aba036e387c6b41ee644585dc00a330902e0528"
-      },
       "vercel-react-best-practices": {
         "tracking": "overlay",
         "repository": "vercel-agent-skills",
@@ -79,15 +81,15 @@
       },
       "fetch-spacehub-task": {
         "tracking": "local",
-        "installed_hash": "4e94ddc4b1c8aaeef8600d4e2a2a5e9c4406d279da005fd4cf67f1b32359e8a7"
+        "installed_hash": "5fe9078890fad8f9c684b2a6dd5f3caf74076555d8dbe0a08aac52125b0866b0"
       },
       "spacehub-write": {
         "tracking": "local",
-        "installed_hash": "80becdb55162e96adb7d5db304180ce713e78e1936a74314bc7b60ccc2b0c016"
+        "installed_hash": "7b1afa09e2028cf1a48057018df1428f3dd3821ddae7eb1fdd74905a7a34d9a1"
       },
       "mars-logs": {
         "tracking": "local",
-        "installed_hash": "ab12b2ded8a676016b4fcea1f6ad927212a9fe5658ce1a754860a3a6f8c2c971"
+        "installed_hash": "6b548627de6f9f55bd913a42ce1104b5f86e9a908d0a2750aa98aa5fd3f69a99"
       },
       "chrome-devtools": {
         "tracking": "overlay",
@@ -119,7 +121,7 @@
       },
       "analyze-spacehub-task": {
         "tracking": "local",
-        "installed_hash": "832a16f48b95b9261b3d9c16795c61a41fb73d8d7474e3fe54fac6cf5c64802b"
+        "installed_hash": "066bb6b8a049b3ce30a065f8ba22c2893c9f7537491516379f3feb02a11b9b7e"
       },
       "retro": {
         "tracking": "overlay",
@@ -133,33 +135,33 @@
         "repository": "cursor-plugins",
         "path": "pstack/skills/blast-radius",
         "overlay": "overlays/common/blast-radius.md",
-        "installed_hash": "a117d749ad14f77ef638a712f8350ec27d5af48bbe9399057b19cf64e331c54a"
+        "installed_hash": "e9537a88ad94169577f53fe8d79f5ed6731f4dbfeccef05f41719cc4a9cb2e1d"
       },
       "babysit-mr": {
         "tracking": "local",
-        "installed_hash": "460d936ffec1850e500b28c7c26542de94ab20ac9bbe3f79e4a3b19a9e66803b"
+        "installed_hash": "d9f8e58db6e2358b60b52129e3c9b206afd02850bdc1a5d2d684579348c1b8ae"
       },
       "typescript-best-practices": {
         "tracking": "overlay",
         "repository": "cursor-plugins",
         "path": "pstack/skills/typescript-best-practices",
         "overlay": "overlays/common/typescript-best-practices.md",
-        "installed_hash": "5415f3d67944d5d6cf54d8b46dd5e1031bfe3665da7118f8cf010703e1d88430"
+        "installed_hash": "b958bea79dde879c54e9b3f423f215697ef0f34764fc7291a21c8139894f1fcf"
       },
       "code-review": {
         "tracking": "overlay",
         "repository": "mattpocock-skills",
         "path": "skills/engineering/code-review",
         "overlay": "overlays/common/code-review.md",
-        "installed_hash": "3f29f034be7351df82b72818c19f57f07851264dd1960597756c719ed557c625"
+        "installed_hash": "65097897f9f7e0204b4c509eec663aea7bf58c3c1c9a312dc7e768d6a76e0423"
       },
       "fix-gitlab-mr-review": {
         "tracking": "local",
-        "installed_hash": "7cd6fcf73b2a51c6e0e7cf780e32e9af3707f2dc4d03cd9c7c6e8488d248b5fe"
+        "installed_hash": "361e30f6d3aa9d9a6b172839b6f265e45a67cfeb1ddbfa3a055fb37a45c9fcf6"
       },
       "gitlab-write": {
         "tracking": "local",
-        "installed_hash": "c38628d055c1c493215d00353cd4869bda4a12567a19c7f0fdad5c40a9b1747a"
+        "installed_hash": "3b358549d1c36b83050b7462d485f39738a6201c471dab9d046759f43b106a7b"
       },
       "improve-codebase-architecture": {
         "tracking": "overlay",
@@ -168,16 +170,9 @@
         "overlay": "overlays/common/improve-codebase-architecture.md",
         "installed_hash": "762b644847d35860c8e63696bb9256a15a098567bb41feddf7a17c90ceaadafe"
       },
-      "tdd": {
-        "tracking": "overlay",
-        "repository": "mattpocock-skills",
-        "path": "skills/engineering/tdd",
-        "overlay": "overlays/common/tdd.md",
-        "installed_hash": "cec8b48fcd1abe5a5c0646e27f2af8e5055b4bf56ddbd56449959a22943296cd"
-      },
       "mr-review": {
         "tracking": "local",
-        "installed_hash": "77d91ef48c3defb0cfa48f49d9dc5ed899799fbceb5acf0a28954cc29e68993a"
+        "installed_hash": "9d0f5ecee345c47fea0c48b0ea53749ec1d5acacb7447814c5400bdfb0de560c"
       },
       "mr-space": {
         "tracking": "local",
@@ -192,15 +187,15 @@
       },
       "prompt-audit": {
         "tracking": "local",
-        "installed_hash": "59d292443de9c9e26d808b689e3f7779afec749535f65629c4d6e265efa06c80"
+        "installed_hash": "c3679016469b728f64e877e49a7bb59ab0308e43efbb768b4817fcb901c32a0a"
       },
       "librarian": {
         "tracking": "local",
-        "installed_hash": "41a33f200a1c812212a3630b877a210260d9932c64148bc24bc4f99de064e82b"
+        "installed_hash": "6ff85278b1f6cdacd541f709428c6f614158bbe728d583084e155acd80269090"
       },
       "fix-gitlab-mr-conflicts": {
         "tracking": "local",
-        "installed_hash": "4b3f23b93dee81231f92aa48c045cbaca3de50e81795c13da1ab9134b661c5e5"
+        "installed_hash": "21fee60db90c08d64ce7975e158907fd3ad7203dcd6b75ce17b8b1c236a7e961"
       },
       "telegram-send": {
         "tracking": "local",
@@ -212,17 +207,31 @@
       },
       "ambition": {
         "tracking": "local",
-        "installed_hash": "476f14cb45fe4339d6bb9f5093ea652e21dc42d017555118a87aaa0e7d0b9250"
+        "installed_hash": "c3ed9527e7773c2fd02aa4b21b4831eb64efa057a0e237f3355a0688ea8540b6"
       },
       "html-artifact": {
         "tracking": "local",
-        "installed_hash": "340a6af2388a9fdfe0f94bd4bef90b703eb3e6941cf525c5c88aecb017e6ccf3"
+        "installed_hash": "0c65d0ffdcd30630290bac2a48584fcfd6ef1e620ab3b62d937aad0c5bd7e357"
       },
       "publish-artifact-page": {
-        "tracking": "exact",
+        "tracking": "overlay",
         "repository": "tidy-artifacts",
         "path": ".agents/skills/publish-artifact-page",
-        "installed_hash": "ca5bb5b919d2eff76481cc759ca23246c3632c875f02a49ac21bdf8adc3f1199"
+        "overlay": "overlays/common/publish-artifact-page.md",
+        "installed_hash": "30287a2dcfabafd6fd9b78bd1db73affe57796c4a77f7c12c4201cc692c50e23"
+      },
+      "t3-workflows": {
+        "tracking": "exact",
+        "repository": "t3code",
+        "path": "skills/t3-workflows",
+        "installed_hash": "97ccd7585a5c8f878c0a537e4128499c615dbf579565d234f8b67ea6bab5d7d7"
+      },
+      "work-achievement-log": {
+        "tracking": "overlay",
+        "repository": "ageev-ai",
+        "path": "skills/work-achievement-log",
+        "overlay": "overlays/common/work-achievement-log.md",
+        "installed_hash": "3c5d0ca391d1674a672fd96ba3afe9d9f129c7bebdf9bd57c420655063f9830c"
       }
     },
     "pi": {
@@ -232,36 +241,32 @@
         "path": "skills/background-terminals",
         "overlay": "overlays/pi/background-terminals.md",
         "installed_hash": "ed5b5cdbdb6000228f37c897b3d65307b440dbad992c8930fa09876a0e7d7e1d"
-      },
-      "frontend-design": {
-        "tracking": "local",
-        "installed_hash": "5a1d50e2469b014f1ddf5f203e82fe9546cbfa0f8ea50579c39e06d1b7764ebc"
-      },
-      "review-plan-gpt": {
-        "tracking": "local",
-        "installed_hash": "19fdd607dac05e29555b230be9b59c7f12db301cfaf170b635b7cb7b59dedb3a"
       }
     },
     "antigravity": {
       "arena": {
         "tracking": "local",
-        "installed_hash": "1d5ba446ce813948bffeb44c160e18ae4fc1a2fe2313bb11ef76ea53baded7b0"
+        "installed_hash": "bb5f92341faa5d34233753ac942423e90128b75e98bb4762ed534bf5086766c0"
+      },
+      "deepseeks": {
+        "tracking": "local",
+        "installed_hash": "5392e99419068e5996a6b08563a6aede1103ffb16834edc4ff1a9e4f298ea3bf"
+      },
+      "figma-mcp": {
+        "tracking": "local",
+        "installed_hash": "3c82fd32f4fe78cffcbb5323bc70470ea42361b6676f54ed8a8905155220c032"
       },
       "mr-echat": {
         "tracking": "local",
-        "installed_hash": "e86b98f217ce7a7269680741b2103df0cf5f01d38c6a46aee275038c6e8ba131"
+        "installed_hash": "00edee838cc4a1094384027aee26375f048d4dc1dc6b4866ceb076d9668d0662"
       },
       "review-auto": {
         "tracking": "local",
-        "installed_hash": "aabfbc499f910b45597bef40378e8646d98aec53b573b89858ef177da83b441e"
-      },
-      "review-plan-gpt": {
-        "tracking": "local",
-        "installed_hash": "b04cdc635c026a1a6c746cda428224ba6299402d2217d48616c9a484ce5c2a44"
+        "installed_hash": "e6c6d664efa2d3fc12b7ac32d953d17907ffca682091db97b8d3076944c793b2"
       },
       "task-to-mr": {
         "tracking": "local",
-        "installed_hash": "e5b99cb4473ee23a09ea69d3424dcb42fbe7bda415d618958a086045d2028d51"
+        "installed_hash": "2a5572e1bbd413dc27d187c85eeca235d6925b5876c7f869e755fd620e2dd421"
       }
     }
   }

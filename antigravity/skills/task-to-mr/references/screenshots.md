@@ -1,7 +1,7 @@
 # Screenshots on request
 
 The MR and the task carry no screenshots unless the user asks. When asked, use
-the step 5 PNGs:
+the PNGs captured during UI verification:
 
 - Upload each with `curl -sS -H @"$H" -F "file=@<png>"
   https://git.esoft.tech/api/v4/projects/<id>/uploads`, where `$H` is a

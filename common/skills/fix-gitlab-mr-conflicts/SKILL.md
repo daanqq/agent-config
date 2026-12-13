@@ -1,6 +1,6 @@
 ---
 name: fix-gitlab-mr-conflicts
-description: Обновляет source-ветку GitLab MR до target-ветки в отдельном worktree, разрешает конфликты, проверяет результат проверками CI и пушит merge. Use when asked to resolve or fix merge conflicts of a GitLab MR («реши конфликт», «разреши конфликты MR»).
+description: Resolve GitLab MR merge conflicts in a worktree by updating the source branch, running CI checks, and pushing the merge. Use when asked to resolve or fix GitLab MR conflicts.
 compatibility: Requires Git, Python 3.10+, zsh and glab logged in to the MR's GitLab host.
 ---
 

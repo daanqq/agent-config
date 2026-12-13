@@ -1,6 +1,6 @@
 ---
 name: librarian
-description: "Cache and refresh remote git repositories under ~/.cache/checkouts/<host>/<org>/<repo> so future references can reuse a local copy. Use this skill when the user points you to a remote git repository as reference (or suggests you to find some repository by yourself) or you encountered a remote git repo through other means."
+description: Cache and refresh remote git repos under ~/.cache/checkouts/. Use when the user references a remote repo, asks to find one, or you encounter any remote git repository.
 ---
 
 Use this skill when the user/agent points you to a remote git repository (GitHub/GitLab/Bitbucket URLs, `git@...`, or `owner/repo` shorthand).
@@ -81,3 +81,4 @@ Prefer not to edit directly in the shared cache. Create a separate worktree or c
 ## Notes
 
 - `owner/repo` defaults to `github.com`.
+- Clones use SSH (`git@<host>:<org>/<repo>.git`) by default with non-interactive fallback to HTTPS (`GIT_TERMINAL_PROMPT=0`).

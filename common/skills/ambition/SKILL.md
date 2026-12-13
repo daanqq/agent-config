@@ -1,7 +1,6 @@
 ---
 name: ambition
-description: Rewrite a task into a deeper, wider brief before any work starts.
-disable-model-invocation: true
+description: Rewrite a task into a deeper, wider brief before any work starts. Use only when the user explicitly mentions "ambition" or asks to be ambitious («быть амбициозным»).
 metadata:
   source: https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/
 ---

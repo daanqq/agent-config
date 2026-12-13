@@ -38,6 +38,10 @@
       "target": ".agents/skills/arena"
     },
     {
+      "source": "antigravity/skills/deepseeks",
+      "target": ".agents/skills/deepseeks"
+    },
+    {
       "source": "pi/agent/AGENTS.md",
       "target": ".pi/agent/AGENTS.md"
     },
@@ -206,7 +210,7 @@
       "target": ".pi/agent/zshrc"
     },
     {
-      "source": "pi/agent/AGENTS.md",
+      "source": "codex/AGENTS.md",
       "target": ".codex/AGENTS.md"
     },
     {
@@ -214,12 +218,8 @@
       "target": ".dsh/AGENTS.md"
     },
     {
-      "source": "pi/agent/skills/frontend-design",
-      "target": ".dsh/skills/frontend-design"
-    },
-    {
-      "source": "pi/agent/skills/review-plan-gpt",
-      "target": ".dsh/skills/review-plan-gpt"
+      "source": "t3/dsh-llm-concurrency",
+      "target": ".dsh/plugins/llm-concurrency"
     },
     {
       "source": "codex/curl/.curlrc",

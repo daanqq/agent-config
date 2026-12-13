@@ -1,6 +1,7 @@
 ---
 name: babysit-mr
-description: Wait for a GitLab merge request's pipeline and review activity, and fix what the change broke. Use when asked to wait for, watch, or babysit an MR or its pipeline.
+description: Wait for a GitLab merge request's pipeline and review activity, and fix what the change broke.
+disable-model-invocation: true
 compatibility: Requires Python 3.10+ and glab authenticated for the MR host.
 ---
 

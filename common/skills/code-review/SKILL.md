@@ -10,7 +10,7 @@ Three-axis review of an explicitly bounded change, plus an explicit **Subtractio
 - **Spec**: does the code faithfully implement the originating issue / spec?
 - **Subtraction**: which functions, parameters, flags, fallback branches, wrappers, or tests in the diff can be deleted without losing required behavior?
 
-Keep the sections separate in the report. Follow the active project instructions for delegation limits and model selection. When this skill is explicitly invoked, it permits up to three reviewers, one per main axis (collecting Subtraction candidates alongside them); automatic activation does not increase the default budget. The parent handles every axis without a child. A small review can stay in the parent.
+Review the full scope yourself. Keep the sections separate in the report. Do not recruit more reviewers unless the user specifically asks. A delegated reviewer never delegates further.
 
 ## Process
 
@@ -47,76 +47,35 @@ Look for the originating spec, in this order:
 
 ### 3. Identify the standards sources
 
-Anything in the repo that documents how code should be written, such as `CODING_STANDARDS.md` or `CONTRIBUTING.md`, plus the agent instruction files that govern the changed code: the global `~/.claude/CLAUDE.md` or `~/.pi/agent/AGENTS.md` of the running harness, the repo-root `CLAUDE.md` or `AGENTS.md`, and any `CLAUDE.md`, `CLAUDE.local.md`, or `AGENTS.md` in an ancestor directory of a changed file. A directory's file applies only to files at or below it. Flag an instruction-file violation only when you can quote the exact rule and the exact line that breaks it.
+Anything in the repo that documents how code should be written, such as `CODING_STANDARDS.md` or `CONTRIBUTING.md`, plus the agent instruction files that govern the changed code: only the running harness’s global instructions (Codex, Gemini, DSH, Pi or Claude Code), the repo-root `CLAUDE.md` or `AGENTS.md`, and any `CLAUDE.md`, `CLAUDE.local.md`, or `AGENTS.md` in an ancestor directory of a changed file. A directory's file applies only to files at or below it. Flag an instruction-file violation only when you can quote the exact rule and the exact line that breaks it.
 
-On top of whatever the repo documents, the Standards axis always carries the **smell baseline** below: a fixed set of code smells, mostly Fowler's (_Refactoring_, ch.3), that applies even when a repo documents nothing. Two rules bind it:
-
-- **The repo overrides.** A documented repo standard always wins; where it endorses something the baseline would flag, suppress the smell.
-- **Always a judgement call.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard violation. Like any standard here, skip anything tooling already enforces.
-
-Each smell reads *what it is* → *how to fix*; match it against the diff:
-
-- **Mysterious Name**: a function, variable, or type whose name doesn't reveal what it does or holds. → rename it; if no honest name comes, the design's murky.
-- **Duplicated Code**: the same logic shape appears in more than one hunk or file in the change. → extract the shared shape, call it from both.
-- **Reinvented Helper**: new code re-implements something the codebase already has. → Grep shared/utility modules and files adjacent to the change; name the existing helper to call instead.
-- **Feature Envy**: a method that reaches into another object's data more than its own. → move the method onto the data it envies.
-- **Data Clumps**: the same few fields or params keep travelling together (a type wanting to be born). → bundle them into one type, pass that.
-- **Primitive Obsession**: a primitive or string standing in for a domain concept that deserves its own type. → give the concept its own small type.
-- **Repeated Switches**: the same `switch`/`if`-cascade on the same type recurs across the change. → replace with polymorphism, or one map both sites share.
-- **Shotgun Surgery**: one logical change forces scattered edits across many files in the diff. → gather what changes together into one module.
-- **Divergent Change**: one file or module is edited for several unrelated reasons. → split so each module changes for one reason.
-- **Speculative Generality**: abstraction, parameters, or hooks added for needs the spec doesn't have. → delete it; inline back until a real need shows.
-- **Shallow Fix**: a special case layered on shared infrastructure to patch a symptom rather than its cause. → name the simpler, more general change to the underlying mechanism.
-- **Message Chains**: long `a.b().c().d()` navigation the caller shouldn't depend on. → hide the walk behind one method on the first object.
-- **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
-- **Restating Comment**: an added comment that retells the code (what the line does, a name or type, an obvious step) instead of a non-obvious reason, invariant, or external constraint. → delete it, or rename the code so it needs no comment.
-- **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
+Use the project's conventions. Treat smells as heuristics and report only concrete costs the tooling misses. Look for an existing equivalent before accepting a Reinvented Helper, a missed invariant behind a Shallow Fix, or a Restating Comment that repeats the code. Cite the applicable rule or the affected code.
 
 ### 4. Review every axis within the available budget
 
-Every finding follows the **finding contract**: `file:line`, a one-sentence summary, `Confidence: N/100`, and its section's evidence.
+Every finding follows the **finding contract**: `file:line`, `Severity` (`P0/blocker`, `P1/should`, `P2/nit`), a one-sentence summary, `Confidence: N/100`, and its section's evidence. Describe the defect and trigger; do **not** write rewritten replacement code or full patches in findings (reviewer patches increase downstream overcorrection).
 
-- **Confidence threshold (`>= 80/100`)**: `90-100` = verified defect or deletable code with direct code citation and concrete scenario; `80-89` = high confidence with a realistic, reachable trigger in this codebase; `< 80` = hypothesis, taste, or unverified edge case. Drop anything `< 80/100` or lacking evidence before reporting.
-- **Evidence by section**: Correctness needs a failure scenario (concrete input, state, or timing and the wrong output, crash, or lost data). Standards needs the quoted rule or named smell plus the concrete cost (what is duplicated, harder to change, or broken). Spec needs the quoted spec line. Subtraction names the exact symbol, parameter, flag, fallback branch, wrapper, or test to delete and why required behavior still holds.
+- **Materiality & confidence gate (`>= 80/100`)**: report only issues introduced or worsened by this diff that a senior engineer would want fixed in this change. `90-100` = verified defect introduced by the diff with a realistic trigger in this codebase and material impact, or safely deletable code; `80-89` = high-confidence realistic failure with clear impact and positive fix ROI; `<= 79` (including technically real but contrived, low-impact, or future-hypothetical edge cases and pre-existing bugs) -> drop before reporting (for serious pre-existing risks, add at most one non-blocking line under `Follow-ups`). If the change looks safe, say so directly and return no findings; prefer one strong finding over several weak ones.
+- **Severity calibration**: `P0/blocker` is reserved for universal breakage that does not depend on special inputs/assumptions, or severe security/data-loss risk; if an issue requires a narrow or specific scenario to trigger, grade it at most `P1/should` (or drop / mark `P2/nit` when impact is low or fix complexity outweighs risk). Between two tiers, take the lower.
+- **Evidence by section**: Correctness needs a concrete, realistic trigger (named call path, input, or state reachable in this codebase without unstated assumptions) and the observable wrong output, crash, or data/security failure. Standards needs the quoted rule or named smell plus the concrete cost (what is duplicated, harder to change, or broken). Spec needs the quoted spec line. Subtraction names the exact symbol, parameter, flag, fallback branch, wrapper, or test to delete and why required behavior still holds.
 
-**Correctness sub-agent prompt** should include:
+Review the same scope on every axis. Inspect the diff in context, including removed behavior, error paths, async state, React lifecycles and immediate callers. Check shared invariants across the affected repositories. Use `blast-radius` for deeper caller tracing when warranted. Compare requirements with actual behavior, identify omissions and unnecessary scope, and support deletion candidates with evidence that required behavior survives.
 
-- The scope manifest from step 1.
-- The finding contract and these angles, pasted in full:
-  - **Line scan**: read every hunk, then its enclosing function; bugs in unchanged lines of a touched function are in scope. For each line ask what input, state, timing, or platform makes it wrong.
-  - **Removed behavior**: for every deleted or replaced line, name the invariant it enforced and find where the new code re-establishes it. A removed guard, dropped error path, narrowed validation, or deleted test covering a real case is a candidate. When a refactor changes a transport, schema, or contract, also scan the touched modules for orphaned boundary parsers, obsolete fallback branches, and unused types or tests left behind from the old path; route deletable orphans and obsolete fallbacks to **Subtraction**.
-  - **Language pitfalls**: falsy `0` or `""` treated as missing, `==` coercion, a missing `await` or unhandled promise, an error swallowed in `catch`, a stale closure or missing hook dependency, an effect without cleanup, state mutated in place, unstable list keys, unescaped regex metacharacters.
-- The brief: "Report every bug candidate under the finding contract (`Confidence >= 80/100`), most severe first. Under 400 words."
-
-When the change touches shared state, protocols, lifecycle code, or external boundaries, recommend `blast-radius` in the report rather than tracing callers beyond the immediate ones.
-
-**Standards sub-agent prompt** should include:
-
-- The scope manifest from step 1, including exact diff commands, resolved commits, and in-scope untracked paths.
-- The list of standards-source files you found in step 3, **plus the smell baseline from step 3** and the finding contract, pasted in full (the sub-agent has no other access to them).
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Route deletable wrappers, speculative abstractions, and restating comments (Speculative Generality, Middle Man, Restating Comment) to **Subtraction**. Include `Confidence >= 80/100` for every item and skip anything tooling enforces. Under 400 words."
-
-**Spec sub-agent prompt** should include:
-
-- The same scope manifest, so every axis reviews the same committed and pending content.
-- The path or fetched contents of the spec, and the finding contract.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour, parameters, flags, fallback branches, or tests in the diff that the spec did not ask for (name exact deletable items under **Subtraction**); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line and include `Confidence >= 80/100` for each finding. Under 400 words."
-
-If the spec is missing, skip the Spec sub-agent and note this in the final report. Whether an axis runs in the parent or a child, inspect the actual in-scope artifacts and applicable immediate callers. Reuse current verification evidence under the active project instructions; neither an extra reviewer nor a repeated test is mandatory merely because a review was delegated. When running check commands (`lint`, `test`, `typecheck`), invoke them via `python3 "$HOME/.local/bin/run-check.py" --tail 40 -- <cmd>` and never pipe them into `head` or `tail`.
+If the spec is missing, skip the Spec axis and note this in the final report. Inspect the actual in-scope artifacts and applicable immediate callers. Reuse current verification evidence under the active project instructions; neither an extra reviewer nor a repeated test is mandatory merely because a review was delegated. When running check commands (`lint`, `test`, `typecheck`), invoke them via `python3 "$HOME/.local/bin/run-check.py" --tail 40 -- <cmd>` and never pipe them into `head` or `tail`.
 
 ### 5. Verify
 
-The parent checks every finding against the actual code, whichever context produced it, recalculates `Confidence`, and assigns one verdict:
+Verify every finding against the actual code with a **refutation mindset** (default to `DROP` until proven material): try to disprove the mechanism or show it is pre-existing, contrived, or poor effort-to-reward, recalculate `Confidence`, and assign one verdict:
 
-- **CONFIRMED**: you can name the trigger and the wrong outcome, the broken rule or requirement, or why the code is safely deletable. Quote the line.
-- **PLAUSIBLE**: the mechanism is real but the trigger is uncertain (timing, environment, configuration). State what would confirm it; keep only if the verified trigger stays at `Confidence >= 80/100`.
-- **REFUTED**: the code doesn't say that, the case is provably impossible (type, constant, invariant), a guard in this change already handles it, or the quoted hunk doesn't exhibit the claimed smell. Quote the line that proves it.
+- **CONFIRMED**: passes all four gates: (1) introduced or worsened by this diff, (2) realistic reachable trigger in this codebase without unstated assumptions, (3) material impact (wrong user-visible behavior, contract break, crash, data loss, or security risk) or safe Subtraction deletion, and (4) fix complexity is proportionate to the risk. Quote the line.
+- **PLAUSIBLE**: the mechanism is real but the trigger is uncertain (timing, environment, configuration). Keep only for severe risks (security, data loss, critical-path crash) at `Confidence >= 80/100`; otherwise drop.
+- **REFUTED / NON-MATERIAL**: the code doesn't say that, a guard or invariant already handles it, the issue is pre-existing, or it is a technically real but contrived/low-impact edge case whose fix adds disproportionate complexity or tests. Quote the line or explain the disproportion.
 
-Do not refute a Correctness candidate as speculative when you can trace a realistic, reachable path in this codebase: a race, a rare but reachable null path, falsy `0`, an unexcluded boundary, a partial failure, a lost regex anchor. Drop REFUTED findings and anything whose verified `Confidence` is `< 80/100`; keep the verdict and score on the rest.
+A rare path is worth keeping only when its consequence is severe (security, data loss/corruption, or crash on a real production flow), not merely because a synthetic input can reach it. Drop `REFUTED / NON-MATERIAL` findings and anything whose verified `Confidence` is `< 80/100`; keep the verdict and score on the rest.
 
 ### 6. Aggregate
 
-Within each section, merge findings that point at the same line and mechanism, keeping the most concrete; keep only findings with `Confidence >= 80/100`; order by severity with CONFIRMED before PLAUSIBLE at equal severity; keep at most 10 per section. Report a defect found by two sections once, under the section whose evidence is strongest (put pure deletion candidates under `## Subtraction`).
+Within each section, merge findings that point at the same line and mechanism, keeping the most concrete; keep only findings with `Confidence >= 80/100`; order by severity with CONFIRMED before PLAUSIBLE at equal severity. Report a defect found by two sections once, under the section whose evidence is strongest (put pure deletion candidates under `## Subtraction`).
 
 Present the reports under `## Correctness`, `## Standards`, `## Spec`, and `## Subtraction` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings across axes, because the axes are deliberately separate (see _Why separate axes_).
 

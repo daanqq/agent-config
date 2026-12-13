@@ -15,12 +15,12 @@ By default the first line of every comment, reply, or amended note you write is
 the label, even when the user did not ask for it:
 
 ```
-> 🤖 Комментарий написал Claude <модель> в рамках ревью задачи <задача>.
+> 🤖 Комментарий написал <модель> в рамках ревью задачи <задача>.
 ```
 
-- `<модель>` is the model you run as, from your system context, for example
-  `Claude Opus 5.5`. A non-Claude model writes its own name in place of
-  `Claude <модель>`.
+- `<модель>` is the human-readable name of the model you run as from your system
+  context (for example `Gemini 4 Neon`, `Claude Opus 5.5`, or `GPT 6.2 Astra`).
+  Never copy a different model family's name into `<модель>`.
 - `<задача>` is the reviewed task ID (`T-…` or `EUTP-…`), written bare: GitLab
   autolinks it to the task in SpaceHub. Never put a work ID (`J-…`) there; its
   autolink does not lead to the work. Keep ` в рамках ревью задачи …` only for a
@@ -45,7 +45,7 @@ wait for approval. Approval covers the text shown; any later change needs it aga
 
 ## Text
 
-Apply [`unslop`](../unslop/SKILL.md). Write in the language of the MR or thread.
+Write in the language of the MR or thread.
 Write `@name` only for a real login you mean to notify; put roles and code in
 backticks. Use no em dash.
 

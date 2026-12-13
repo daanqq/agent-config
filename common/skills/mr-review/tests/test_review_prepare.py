@@ -212,6 +212,29 @@ class VerificationCommandsTests(unittest.TestCase):
             )
             self.assertIn("only in the source repository", result["notes"][0])
 
+    def test_symlinked_source_node_modules_resolves_in_worktree_with_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            source = root / "source"
+            self.make_package(source, {"dependencies": {"dep-a": "1.0.0"}}, tools=("tsc",), installed=("dep-a",))
+            worktree = root / "worktree"
+            worktree.mkdir()
+            (worktree / "package.json").write_text(
+                json.dumps({"dependencies": {"dep-a": "1.0.0"}}),
+                encoding="utf-8",
+            )
+            (worktree / "tsconfig.json").write_text("{}\n", encoding="utf-8")
+            (worktree / "node_modules").symlink_to(source / "node_modules", target_is_directory=True)
+            result = verification_commands(worktree, source)
+            self.assertEqual(result["node_modules"], str(worktree / "node_modules"))
+            self.assertEqual(result["missing_dependencies"], [])
+            self.assertEqual(
+                result["typecheck_command"],
+                f"cd '{worktree}' && '{worktree}/node_modules/.bin/tsc' --noEmit",
+            )
+            self.assertIn("symlinked to the source repository", result["notes"][0])
+            self.assertIn("may not match the reviewed lockfile", result["notes"][0])
+
     def test_markdown_renders_commands_and_notes(self) -> None:
         target = {
             "repo": "app",
@@ -418,10 +441,17 @@ FAKE_NPM = 'printf "%s\\n" "$*" >> "$NPM_LOG"\nmkdir -p node_modules/dep-a\n'
 
 
 class DependencyInstallTests(unittest.TestCase):
-    def prepare(self, root: Path, clones: Path, url: str, *extra: str) -> dict:
+    def prepare(self, root: Path, clones: Path, url: str, *extra: str, metadata_extra: dict | None = None) -> dict:
+        target, _ = self.prepare_with_markdown(root, clones, url, *extra, metadata_extra=metadata_extra)
+        return target
+
+    def prepare_with_markdown(
+        self, root: Path, clones: Path, url: str, *extra: str, metadata_extra: dict | None = None
+    ) -> tuple[dict, str]:
         stdout, stderr = io.StringIO(), io.StringIO()
         metadata = root / "metadata.json"
-        metadata.write_text(json.dumps({"source_branch": "feature/T-78", "target_branch": "master"}), encoding="utf-8")
+        payload = {"source_branch": "feature/T-78", "target_branch": "master", **(metadata_extra or {})}
+        metadata.write_text(json.dumps(payload), encoding="utf-8")
         with redirect_stdout(stdout), redirect_stderr(stderr):
             code = main(
                 [
@@ -432,7 +462,9 @@ class DependencyInstallTests(unittest.TestCase):
         self.assertEqual((code, stderr.getvalue()), (0, ""))
         result = json.loads(stdout.getvalue())
         self.addCleanup(main, ["cleanup", result["manifest"]])
-        return json.loads(Path(result["review_context_json"]).read_text(encoding="utf-8"))["targets"][0]
+        context = json.loads(Path(result["review_context_json"]).read_text(encoding="utf-8"))
+        markdown = Path(result["review_context_markdown"]).read_text(encoding="utf-8")
+        return context["targets"][0], markdown
 
     def env(self, root: Path, bin_dir: Path) -> dict[str, str]:
         return {"PATH": f"{bin_dir}:/usr/bin:/bin", "NPM_LOG": str(root / "npm.log")}
@@ -520,6 +552,157 @@ class DependencyInstallTests(unittest.TestCase):
                 target = self.prepare(root, clones, url)
             self.assertNotIn("install", target["verification"])
             self.assertFalse((root / "npm.log").exists())
+
+    def test_without_lockfile_symlinks_source_node_modules_and_cleans_up_safely(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            clones, url = mr_fixture(
+                root,
+                {
+                    "package.json": PACKAGE_FILES["package.json"],
+                    "tsconfig.json": "{}\n",
+                },
+            )
+            source_repo = clones / "project"
+            source_modules = source_repo / "node_modules"
+            (source_modules / "dep-a").mkdir(parents=True)
+            sentinel = source_modules / "dep-a" / "index.js"
+            sentinel.write_text("module.exports = 1;\n", encoding="utf-8")
+            (source_modules / ".bin").mkdir(parents=True)
+            (source_modules / ".bin" / "tsc").write_text("#!/bin/sh\n", encoding="utf-8")
+
+            metadata = root / "metadata.json"
+            metadata.write_text(json.dumps({"source_branch": "feature/T-78", "target_branch": "master"}), encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                code = main(
+                    [
+                        "prepare", "mr", url, "--repo-root", str(clones), "--gitlab-metadata-file", str(metadata),
+                        "--output-root", str(root / "jobs"), "--lock-root", str(root / "locks"), "--offline",
+                    ]
+                )
+            self.assertEqual((code, stderr.getvalue()), (0, ""))
+            result = json.loads(stdout.getvalue())
+            context = json.loads(Path(result["review_context_json"]).read_text(encoding="utf-8"))
+            target = context["targets"][0]
+            worktree = Path(target["path"])
+            worktree_modules = worktree / "node_modules"
+
+            self.assertTrue(worktree_modules.is_symlink())
+            self.assertEqual(worktree_modules.resolve(), source_modules.resolve())
+            self.assertEqual(target["status"], "")
+            self.assertEqual(run("git", "-C", str(worktree), "status", "--short"), "")
+
+            verification = target["verification"]
+            self.assertNotIn("install", verification)
+            self.assertEqual(verification["node_modules"], str(worktree_modules))
+            self.assertEqual(verification["missing_dependencies"], [])
+            self.assertEqual(verification["test_command"], f"cd '{worktree}' && npm run test")
+            self.assertEqual(
+                verification["typecheck_command"],
+                f"cd '{worktree}' && '{worktree}/node_modules/.bin/tsc' --noEmit",
+            )
+            self.assertIn("symlinked to the source repository", verification["notes"][0])
+            self.assertIn("may not match the reviewed lockfile", verification["notes"][0])
+
+            cleanup_stdout, cleanup_stderr = io.StringIO(), io.StringIO()
+            with redirect_stdout(cleanup_stdout), redirect_stderr(cleanup_stderr):
+                cleanup_code = main(["cleanup", result["manifest"]])
+            self.assertEqual((cleanup_code, cleanup_stderr.getvalue()), (0, ""))
+            self.assertFalse(worktree.exists())
+            self.assertTrue(sentinel.is_file())
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "module.exports = 1;\n")
+
+    def test_failed_install_falls_back_to_symlinked_source_node_modules(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            clones, url = mr_fixture(root, {**PACKAGE_FILES, "tsconfig.json": "{}\n"})
+            source_modules = clones / "project" / "node_modules"
+            (source_modules / "dep-a").mkdir(parents=True)
+            (source_modules / ".bin").mkdir(parents=True)
+            (source_modules / ".bin" / "tsc").write_text("#!/bin/sh\n", encoding="utf-8")
+            bin_dir = stub_bin(root, {"npm": 'echo "npm ERR! 401 Unauthorized" >&2\nexit 1\n'})
+            with patch.dict(os.environ, self.env(root, bin_dir)):
+                target = self.prepare(root, clones, url)
+            worktree = Path(target["path"])
+            verification = target["verification"]
+            self.assertEqual(verification["install"]["status"], "failed")
+            self.assertTrue((worktree / "node_modules").is_symlink())
+            self.assertEqual(verification["node_modules"], str(worktree / "node_modules"))
+            self.assertEqual(
+                verification["typecheck_command"],
+                f"cd '{worktree}' && '{worktree}/node_modules/.bin/tsc' --noEmit",
+            )
+            self.assertIn("401 Unauthorized", verification["notes"][0])
+            self.assertIn("symlinked to the source repository", verification["notes"][1])
+
+    def test_green_head_pipeline_on_same_sha_skips_npm_ci_and_renders_context(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            clones, url = mr_fixture(root, PACKAGE_FILES)
+            head_sha = run("git", "-C", str(root / "seed"), "rev-parse", "HEAD")
+            source_modules = clones / "project" / "node_modules"
+            (source_modules / "dep-a").mkdir(parents=True)
+            bin_dir = stub_bin(root, {"npm": FAKE_NPM})
+            pipeline = {
+                "id": 9102,
+                "status": "success",
+                "sha": head_sha,
+                "web_url": "https://git.example.test/group/project/-/pipelines/9102",
+            }
+            with patch.dict(os.environ, self.env(root, bin_dir)):
+                target, markdown = self.prepare_with_markdown(
+                    root, clones, url, metadata_extra={"head_pipeline": pipeline}
+                )
+            self.assertEqual(
+                target["mr"]["head_pipeline"],
+                {
+                    "id": 9102,
+                    "status": "success",
+                    "sha": head_sha,
+                    "web_url": "https://git.example.test/group/project/-/pipelines/9102",
+                    "matches_head": True,
+                },
+            )
+            self.assertIn(
+                f"- Head pipeline: `success` (`{head_sha}`, matches head_sha), https://git.example.test/group/project/-/pipelines/9102",
+                markdown,
+            )
+            verification = target["verification"]
+            self.assertEqual(verification["install"], {"status": "skipped", "reason": "green_head_pipeline"})
+            self.assertFalse((root / "npm.log").exists())
+            worktree = Path(target["path"])
+            self.assertTrue((worktree / "node_modules").is_symlink())
+            self.assertIn("head_pipeline", verification["notes"][0])
+            self.assertIn("skipped npm ci", verification["notes"][0])
+
+    def test_mismatched_or_failed_head_pipeline_still_runs_npm_ci(self) -> None:
+        cases = [
+            ("different_sha", "success", "0" * 40, False, "differs from head_sha"),
+            ("failed_same_sha", "failed", None, True, "matches head_sha"),
+        ]
+        for label, status, sha_override, expected_match, expected_label in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as raw:
+                root = Path(raw)
+                clones, url = mr_fixture(root, PACKAGE_FILES)
+                head_sha = run("git", "-C", str(root / "seed"), "rev-parse", "HEAD")
+                pipeline_sha = head_sha if sha_override is None else sha_override
+                bin_dir = stub_bin(root, {"npm": FAKE_NPM})
+                pipeline = {
+                    "id": 9103,
+                    "status": status,
+                    "sha": pipeline_sha,
+                    "web_url": "https://git.example.test/group/project/-/pipelines/9103",
+                }
+                with patch.dict(os.environ, self.env(root, bin_dir)):
+                    target, markdown = self.prepare_with_markdown(
+                        root, clones, url, metadata_extra={"head_pipeline": pipeline}
+                    )
+                self.assertEqual(target["mr"]["head_pipeline"]["status"], status)
+                self.assertEqual(target["mr"]["head_pipeline"]["matches_head"], expected_match)
+                self.assertIn(f"- Head pipeline: `{status}` (`{pipeline_sha}`, {expected_label})", markdown)
+                self.assertEqual(target["verification"]["install"]["status"], "installed")
+                self.assertTrue((root / "npm.log").exists())
 
 
 def discussion(index: int, *, system: bool = False, resolved: bool | None = None, position: dict | None = None) -> dict:
