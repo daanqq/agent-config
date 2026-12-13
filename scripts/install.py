@@ -322,36 +322,46 @@ def perform_restore(home, run, journal):
     save_journal(run, journal)
 
 
-def find_stale_skill_symlinks(repo, home, entries):
+def skill_tree_target_dirs(manifest, home):
+    data = json.loads(Path(manifest).read_text())
+    dirs = []
+    for tree in data.get("skill_trees", []):
+        for target in tree["targets"]:
+            dirs.append(home / relative_path(target))
+    return dirs
+
+
+def find_stale_skill_symlinks(repo, home, entries, skill_tree_dirs=()):
     """Find broken symlinks inside target skill directories that point into this repository."""
     repo, home = Path(repo).resolve(), Path(home).resolve()
     planned = {Path(entry["target"]) for entry in entries}
     skill_dirs = sorted({
-        Path(entry["target"]).parent
-        for entry in entries
-        if Path(entry["target"]).parent.name == "skills"
+        *(Path(entry["target"]).parent for entry in entries if Path(entry["target"]).parent.name == "skills"),
+        *(Path(directory) for directory in skill_tree_dirs),
     })
     stale = []
     for directory in skill_dirs:
-        if not within(directory, home) or not directory.is_dir():
+        if not within(directory, home) or not directory.is_dir() or not within(directory.resolve(), home):
             continue
         for item in sorted(directory.iterdir()):
             if item in planned or not item.is_symlink() or item.exists():
                 continue
             raw_target = os.readlink(item)
             resolved_target = Path(os.path.normpath(
-                raw_target if os.path.isabs(raw_target) else os.path.join(str(directory), raw_target)
+                raw_target if os.path.isabs(raw_target) else os.path.join(str(directory.resolve()), raw_target)
             ))
             if within(resolved_target, repo):
                 stale.append((item, raw_target))
     return stale
 
 
-def install(repo, home, manifest, apply=False, backup_existing=False):
+def install(repo, home, manifest, apply=False, backup_existing=False, fail_on_stale_links=False):
     repo_root = Path(repo).resolve()
     home = Path(home).resolve()
     entries = preflight(repo_root, home, manifest, backup_existing)
-    stale = find_stale_skill_symlinks(repo_root, home, entries)
+    stale = find_stale_skill_symlinks(
+        repo_root, home, entries, skill_tree_target_dirs(manifest, home)
+    )
     pending = [entry for entry in entries if not entry["skip"]]
     for entry in entries:
         action = "unchanged" if entry["skip"] else "backup + link" if entry["original"] else "link"
@@ -360,6 +370,12 @@ def install(repo, home, manifest, apply=False, backup_existing=False):
         verb = "prune stale symlink" if apply else "warning: stale symlink"
         print(f"{verb}: {item} -> {raw_target}")
     if not apply:
+        if fail_on_stale_links and stale:
+            details = "\n".join(f"  {item} -> {raw_target}" for item, raw_target in stale)
+            raise InstallError(
+                f"Found stale skill symlinks pointing into {repo_root}:\n{details}\n"
+                "Run `make install` to prune them."
+            )
         return None
     for item, _ in stale:
         safe_parent(item, home)
@@ -440,13 +456,25 @@ def main(argv=None):
     parser.add_argument("--manifest", type=Path, default=repo / "links.json")
     parser.add_argument("--apply", action="store_true", help="Perform changes (default: dry run)")
     parser.add_argument("--backup-existing", action="store_true")
+    parser.add_argument(
+        "--fail-on-stale-links",
+        action="store_true",
+        help="Exit non-zero in dry-run mode if stale skill symlinks pointing into this repo remain",
+    )
     parser.add_argument("--restore", type=Path, metavar="RUN_DIR")
     args = parser.parse_args(argv)
     try:
         if args.restore:
             restore(args.home, args.restore, args.apply)
         else:
-            install(repo, args.home, args.manifest, args.apply, args.backup_existing)
+            install(
+                repo,
+                args.home,
+                args.manifest,
+                args.apply,
+                args.backup_existing,
+                args.fail_on_stale_links,
+            )
     except (InstallError, OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

@@ -28,7 +28,7 @@ must be updated separately; changing the example does not update them.
 - `mr-echat` remains a Pi extension; the portable skill lives in `antigravity/skills`
   and is explicitly linked into `~/.agents/skills` alongside `task-to-mr` and
   `review-auto`, so Codex can run them too.
-- Codex shares Pi's global instructions (`~/.codex/AGENTS.md` -> `pi/agent/AGENTS.md`)
+- Codex has its own global instructions (`~/.codex/AGENTS.md` -> `codex/AGENTS.md`)
   and discovers shared skills through `~/.agents/skills`. Because Codex ignores
   `disable-model-invocation`, such skills also carry `agents/openai.yaml` with
   `allow_implicit_invocation: false` (checked by `tests/test_codex_skill_policy.py`).
@@ -43,10 +43,14 @@ must be updated separately; changing the example does not update them.
 
 ## DeepSeek Harness (`dsh`) and `dsh-acp-mux`
 
-- `links.json` links `~/.dsh/AGENTS.md` -> `pi/agent/AGENTS.md` and the Pi-only
-  skills (`frontend-design`, `review-plan-gpt`) into `~/.dsh/skills/`; `dsh`
+- `links.json` links `~/.dsh/AGENTS.md` -> `pi/agent/AGENTS.md` and
+  `t3/dsh-llm-concurrency/` into `~/.dsh/plugins/llm-concurrency`; `dsh`
   already discovers `~/.agents/skills/` natively. Runtime state and secrets
   (`~/.dsh/.credentials.yaml`, `~/.dsh/cordis.patch.yml`, sessions) stay local.
+- `t3/dsh-llm-concurrency/index.mjs` is a zero-dependency Cordis plugin that
+  gates `llm/stream` calls per provider inside the shared `dsh` daemon (max
+  in-flight cap, start pacing, and shared cooldown on `RATE_LIMIT`), pairing
+  with `retryPolicy` on the `opencode-go` provider in `~/.dsh/cordis.patch.yml`.
 - `t3/dsh-acp-mux/` is a zero-dependency Go stdlib ACP multiplexer so multiple
   T3 Code threads share one detached `dsh --profile acp` daemon (spawned via
   `systemd-run --user` outside T3 Code's per-thread `AgentScope` cgroup, with
@@ -60,3 +64,12 @@ must be updated separately; changing the example does not update them.
 
   Inspect or stop the shared daemon with `dsh-acp-mux --status` / `dsh-acp-mux --stop`
   (it also exits automatically after `--idle-timeout`, default `10m`).
+
+## T3 Code runtime and ACP sessions
+
+- Editing `providerInstances` in `~/.t3/userdata/settings.json` reconfigures the
+  provider live and immediately drops all active ACP sessions on it; make such
+  edits only when that provider has 0 active threads.
+- Start long-lived local dev servers (`bun run dev`, `vite`, etc.) via
+  `run_command` with `IsDaemon: true` (or `systemd-run --user`), so ACP idle
+  unload or restart between turns does not terminate them.

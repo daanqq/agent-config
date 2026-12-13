@@ -607,6 +607,70 @@ class InstallTests(unittest.TestCase):
             "pi/agent/skills": (".pi/agent/skills",),
         })
 
+    def test_skill_trees_stale_symlink_fails_check_and_prunes_on_apply(self):
+        self.make_skill("common/skills", "active")
+        (self.repo / "empty/skills").mkdir(parents=True)
+        self.manifest.write_text(json.dumps({
+            "version": 1,
+            "skill_trees": [
+                {"source": "common/skills", "targets": [".agents/skills"]},
+                {"source": "empty/skills", "targets": [".dsh/skills"]},
+            ],
+            "links": [],
+        }))
+
+        agents_skills = self.home / ".agents/skills"
+        dsh_skills = self.home / ".dsh/skills"
+        agents_skills.mkdir(parents=True)
+        dsh_skills.mkdir(parents=True)
+        stale_agents = agents_skills / "deleted-skill"
+        stale_agents.symlink_to(self.repo / "common/skills/deleted-skill")
+        stale_dsh = dsh_skills / "removed-last"
+        stale_dsh.symlink_to(self.repo / "empty/skills/removed-last")
+        foreign = agents_skills / "external-broken"
+        foreign.symlink_to("/nonexistent/outside/skill")
+
+        with self.assertRaises(installer.InstallError) as exc_info:
+            self.install(apply=False, fail_on_stale_links=True)
+        message = str(exc_info.exception)
+        self.assertIn(str(stale_agents), message)
+        self.assertIn(str(stale_dsh), message)
+        self.assertNotIn("external-broken", message)
+        self.assertIn("make install", message)
+        self.assertTrue(stale_agents.is_symlink())
+        self.assertTrue(stale_dsh.is_symlink())
+
+        self.install(apply=True)
+        self.assertFalse(installer.exists(stale_agents))
+        self.assertFalse(installer.exists(stale_dsh))
+        self.assertTrue(foreign.is_symlink())
+        self.assertTrue((agents_skills / "active").is_symlink())
+
+        self.assertIsNone(self.install(apply=False, fail_on_stale_links=True))
+
+    def test_cli_fail_on_stale_links_exits_nonzero_with_hint(self):
+        real_repo = SCRIPT.resolve().parent.parent
+        self.manifest.write_text(json.dumps({
+            "version": 1,
+            "skill_trees": [{"source": "common/skills", "targets": [".agents/skills"]}],
+            "links": [],
+        }))
+        skills_dir = self.home / ".agents/skills"
+        skills_dir.mkdir(parents=True)
+        stale = skills_dir / "nonexistent-skill-for-test"
+        stale.symlink_to(real_repo / "common/skills/nonexistent-skill-for-test")
+
+        command = [
+            sys.executable, str(SCRIPT),
+            "--home", str(self.home),
+            "--manifest", str(self.manifest),
+            "--fail-on-stale-links",
+        ]
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(stale), result.stderr)
+        self.assertIn("make install", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

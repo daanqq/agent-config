@@ -80,8 +80,6 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual((self.home / ".codex/config.toml").read_text(encoding="utf-8"), "custom = true\n")
 
     def test_dynamic_t3_antigravity_linking_and_backup(self):
-        gemini_skills = self.home / ".gemini/config/skills"
-        gemini_skills.mkdir(parents=True)
         instance = self.home / ".t3/userdata/providers/antigravity/deadbeef1234"
         (instance / "config").mkdir(parents=True)
         (instance / "config/config.json").write_text('{"old": true}\n', encoding="utf-8")
@@ -90,18 +88,18 @@ class BootstrapTests(unittest.TestCase):
             bootstrap.link_t3_antigravity(ROOT, self.home, apply=True, backup_existing=False)
 
         summary = bootstrap.link_t3_antigravity(ROOT, self.home, apply=True, backup_existing=True)
-        self.assertEqual(summary, {"linked": 5, "unchanged": 0, "instances": 1})
-        self.assertEqual((instance / "GEMINI.md").resolve(), (ROOT / "antigravity/GEMINI.md").resolve())
+        self.assertEqual(summary, {"linked": 2, "unchanged": 0, "instances": 1, "textgen_guarded": 0})
         self.assertEqual((instance / "config/config.json").resolve(), (ROOT / "antigravity/config.json").resolve())
         self.assertEqual((instance / "config/hooks.json").resolve(), (ROOT / "antigravity/t3-hooks.json").resolve())
-        self.assertEqual((instance / "config/mcp_config.json").resolve(), (ROOT / "antigravity/mcp_config.json").resolve())
-        self.assertEqual((instance / "config/skills").resolve(), gemini_skills.resolve())
+        self.assertFalse((instance / "GEMINI.md").exists())
+        self.assertFalse((instance / "config/mcp_config.json").exists())
+        self.assertFalse((instance / "config/skills").exists())
 
         # Second run is a no-op.
         repeat = bootstrap.link_t3_antigravity(ROOT, self.home, apply=True, backup_existing=True)
-        self.assertEqual(repeat, {"linked": 0, "unchanged": 5, "instances": 1})
+        self.assertEqual(repeat, {"linked": 0, "unchanged": 2, "instances": 1, "textgen_guarded": 0})
 
-    def test_t3_antigravity_skips_helper_and_textgen_profiles(self):
+    def test_t3_antigravity_skips_helper_and_guards_textgen_profiles(self):
         root = self.home / ".t3/userdata/providers/antigravity"
         regular = root / "deadbeef1234"
         helper = root / "deadbeef1234-helper"
@@ -110,6 +108,13 @@ class BootstrapTests(unittest.TestCase):
         for profile in (regular, helper, default_textgen, custom_textgen):
             (profile / "config").mkdir(parents=True)
         (default_textgen / "config/config.json").write_text("{}\n", encoding="utf-8")
+        # 0-byte placeholder written by agy must be replaced with a non-empty empty-server config.
+        (default_textgen / "config/mcp_config.json").write_text("", encoding="utf-8")
+        # Symlink to global mcp_config.json must also be replaced without modifying the global file.
+        global_mcp = self.home / ".gemini/config/mcp_config.json"
+        global_mcp.parent.mkdir(parents=True, exist_ok=True)
+        global_mcp.write_text('{"mcpServers": {"fff": {}}}\n', encoding="utf-8")
+        (custom_textgen / "config/mcp_config.json").symlink_to(global_mcp)
 
         settings_path = self.home / ".t3/userdata/settings.json"
         settings_path.parent.mkdir(parents=True, exist_ok=True)
@@ -127,13 +132,26 @@ class BootstrapTests(unittest.TestCase):
             encoding="utf-8",
         )
 
+        dry = bootstrap.link_t3_antigravity(ROOT, self.home, apply=False, backup_existing=False)
+        self.assertEqual(dry, {"linked": 2, "unchanged": 0, "instances": 1, "textgen_guarded": 2})
+        self.assertEqual((default_textgen / "config/mcp_config.json").read_text(encoding="utf-8"), "")
+        self.assertTrue((custom_textgen / "config/mcp_config.json").is_symlink())
+
         summary = bootstrap.link_t3_antigravity(ROOT, self.home, apply=True, backup_existing=False)
-        self.assertEqual(summary, {"linked": 4, "unchanged": 0, "instances": 1})
+        self.assertEqual(summary, {"linked": 2, "unchanged": 0, "instances": 1, "textgen_guarded": 2})
         self.assertTrue((regular / "config/hooks.json").is_symlink())
-        for skipped in (helper, default_textgen, custom_textgen):
-            self.assertFalse((skipped / "config/hooks.json").exists())
-            self.assertFalse((skipped / "config/mcp_config.json").exists())
-            self.assertFalse((skipped / "GEMINI.md").exists())
+        self.assertFalse((helper / "config/hooks.json").exists())
+        self.assertFalse((helper / "config/mcp_config.json").exists())
+        for textgen in (default_textgen, custom_textgen):
+            self.assertFalse((textgen / "config/hooks.json").exists())
+            self.assertFalse((textgen / "GEMINI.md").exists())
+            guard_file = textgen / "config/mcp_config.json"
+            self.assertFalse(guard_file.is_symlink())
+            self.assertEqual(guard_file.read_text(encoding="utf-8"), bootstrap.EMPTY_MCP_CONFIG)
+        self.assertEqual(global_mcp.read_text(encoding="utf-8"), '{"mcpServers": {"fff": {}}}\n')
+
+        repeat = bootstrap.link_t3_antigravity(ROOT, self.home, apply=True, backup_existing=False)
+        self.assertEqual(repeat, {"linked": 0, "unchanged": 2, "instances": 1, "textgen_guarded": 0})
 
     def test_cli_dry_run_exits_zero_on_clean_home(self):
         result = subprocess.run(

@@ -62,34 +62,75 @@ def excluded_t3_antigravity_profiles(home):
     return excluded
 
 
+EMPTY_MCP_CONFIG = '{"mcpServers": {}}\n'
+
+
+def is_global_mcp_link(target, repo, home):
+    if not target.is_symlink():
+        return False
+    resolved = target.resolve()
+    global_targets = {
+        (repo / "antigravity/mcp_config.json").resolve(),
+        (home / ".gemini/config/mcp_config.json").resolve(),
+    }
+    return resolved in global_targets
+
+
+def ensure_textgen_mcp_guard(profile, repo, home, apply=False):
+    """Keep a non-empty empty-server mcp_config.json so T3 (#47994) does not symlink ~/.gemini's MCP servers."""
+    target = profile / "config/mcp_config.json"
+    if target.is_symlink():
+        if not is_global_mcp_link(target, repo, home):
+            return False
+    elif target.exists():
+        if not target.is_file() or target.stat().st_size > 0:
+            return False
+
+    print(f"seed empty mcp_config.json (textgen guard): {target}")
+    if apply:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink():
+            target.unlink()
+        target.write_text(EMPTY_MCP_CONFIG, encoding="utf-8")
+    return True
+
+
 def link_t3_antigravity(repo, home, apply=False, backup_existing=False):
     root = home / ".t3/userdata/providers/antigravity"
     if not root.is_dir():
         print(f"skip (no T3 Antigravity providers dir): {root}")
-        return {"linked": 0, "unchanged": 0, "instances": 0}
+        return {"linked": 0, "unchanged": 0, "instances": 0, "textgen_guarded": 0}
 
     excluded = excluded_t3_antigravity_profiles(home)
     instances = []
+    textgen_instances = []
     for candidate in sorted(p for p in root.iterdir() if p.is_dir() and not p.is_symlink()):
-        if candidate.name.endswith("-helper") or candidate.name in excluded:
-            print(f"skip (excluded T3 Antigravity profile): {candidate}")
+        if candidate.name.endswith("-helper"):
+            print(f"skip (T3 Antigravity helper profile): {candidate}")
+            continue
+        if candidate.name in excluded:
+            print(f"skip linking (textgen T3 Antigravity profile): {candidate}")
+            textgen_instances.append(candidate)
             continue
         instances.append(candidate)
-    if not instances:
-        print(f"skip (no T3 Antigravity provider instances): {root}")
-        return {"linked": 0, "unchanged": 0, "instances": 0}
 
-    gemini_skills = home / ".gemini/config/skills"
+    textgen_guarded = sum(
+        1 for profile in textgen_instances if ensure_textgen_mcp_guard(profile, repo, home, apply=apply)
+    )
+
+    if not instances:
+        if not textgen_instances:
+            print(f"skip (no T3 Antigravity provider instances): {root}")
+        return {"linked": 0, "unchanged": 0, "instances": 0, "textgen_guarded": textgen_guarded}
+
     plan = []
     for instance in instances:
+        # T3 Code itself links GEMINI.md, config/skills, and config/mcp_config.json from ~/.gemini (#47994),
+        # while intentionally isolating config/config.json and config/hooks.json.
         mappings = [
-            (repo / "antigravity/GEMINI.md", instance / "GEMINI.md", False),
             (repo / "antigravity/config.json", instance / "config/config.json", False),
             (repo / "antigravity/t3-hooks.json", instance / "config/hooks.json", False),
-            (repo / "antigravity/mcp_config.json", instance / "config/mcp_config.json", False),
         ]
-        if os.path.lexists(gemini_skills):
-            mappings.append((gemini_skills, instance / "config/skills", True))
         for source, target, is_dir in mappings:
             if not os.path.lexists(source):
                 raise BootstrapError(f"Missing Antigravity link source: {source}")
@@ -127,7 +168,12 @@ def link_t3_antigravity(repo, home, apply=False, backup_existing=False):
 
     if backup_dir is not None:
         print(f"T3 Antigravity backup dir: {backup_dir}")
-    return {"linked": linked, "unchanged": unchanged, "instances": len(instances)}
+    return {
+        "linked": linked,
+        "unchanged": unchanged,
+        "instances": len(instances),
+        "textgen_guarded": textgen_guarded,
+    }
 
 
 def report_missing_secrets(home):

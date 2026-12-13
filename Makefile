@@ -7,8 +7,9 @@ check:
 	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s common/skills/babysit-mr/tests --buffer
 	(cd common/mcp/session-log-mcp && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go vet ./... && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...)
 	(cd t3/dsh-acp-mux && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go vet ./... && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...)
+	node --test t3/dsh-llm-concurrency/index.test.mjs
 	PYTHONDONTWRITEBYTECODE=1 python3 common/skills-maintenance/check.py
-	PYTHONDONTWRITEBYTECODE=1 python3 scripts/install.py --backup-existing > /dev/null
+	PYTHONDONTWRITEBYTECODE=1 python3 scripts/install.py --backup-existing --fail-on-stale-links > /dev/null
 	PYTHONDONTWRITEBYTECODE=1 python3 scripts/bootstrap.py --backup-existing > /dev/null
 	git diff --check
 
