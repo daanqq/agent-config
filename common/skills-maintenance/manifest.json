@@ -6,11 +6,6 @@
       "cache": "github.com/ChromeDevTools/chrome-devtools-mcp",
       "revision": "1cec9cd1a3bbf1895c98fa4b4e0e2da5a36e4075"
     },
-    "cursor-plugins": {
-      "url": "https://github.com/cursor/plugins.git",
-      "cache": "github.com/cursor/plugins",
-      "revision": "57fc467a229cf2853329f19c9e6a9fd83ddc2ea2"
-    },
     "mattpocock-skills": {
       "url": "https://github.com/mattpocock/skills.git",
       "cache": "github.com/mattpocock/skills",
@@ -26,11 +21,6 @@
       "cache": "git.esoft.tech/tidy/artifacts",
       "revision": "26f18e19357d18554a5c4a2ed4a6a6d611d5dd30"
     },
-    "vercel-agent-skills": {
-      "url": "https://github.com/vercel-labs/agent-skills.git",
-      "cache": "github.com/vercel-labs/agent-skills",
-      "revision": "063bee94c3f4df8453406c830b0a7df0f2860278"
-    },
     "t3code": {
       "url": "https://github.com/pingdotgg/t3code.git",
       "cache": "github.com/pingdotgg/t3code",
@@ -40,13 +30,17 @@
       "url": "https://github.com/ageev/AI.git",
       "cache": "github.com/ageev/AI",
       "revision": "4da71e55e961f483d224151559ab9dcfdcb6fac7"
+    },
+    "lucas-skills": {
+      "url": "https://github.com/lucasmeijer/lucas-skills.git",
+      "cache": "github.com/lucasmeijer/lucas-skills",
+      "revision": "fef030e782c9acc4304d5bbbf185610fb03f0bd9"
     }
   },
   "skills": {
     "common": {
       "task-worktree": {
-        "tracking": "local",
-        "installed_hash": "7969ed827a101966fe3eac54c5162eaf13e392d474a6014b918260a97b60172b"
+        "tracking": "local"
       },
       "grill-me": {
         "tracking": "overlay",
@@ -54,10 +48,6 @@
         "path": "skills/productivity/grill-me",
         "overlay": "overlays/common/grill-me.md",
         "installed_hash": "142870910e43859a72cee9628c5985c8b9498096e8721e1d0e9fe6f472d72ecc"
-      },
-      "optimize-images": {
-        "tracking": "local",
-        "installed_hash": "845cdc3867727742d351b5487be2a11619a365a11c21ba3d6916b7097c1fcb5f"
       },
       "prototype": {
         "tracking": "exact",
@@ -72,96 +62,47 @@
         "overlay": "overlays/common/teach.md",
         "installed_hash": "0028e2a4ca60d9b401e4fa81d7386f2f1ac48515b04d8c705a9bd147dc2d69f8"
       },
-      "vercel-react-best-practices": {
-        "tracking": "overlay",
-        "repository": "vercel-agent-skills",
-        "path": "skills/react-best-practices",
-        "overlay": "overlays/common/vercel-react-best-practices.md",
-        "installed_hash": "a9b8039ca799a97e8a1f2e68a526c0298e3bb2692d1e5766f10f73f6eb2f0806"
-      },
       "fetch-spacehub-task": {
-        "tracking": "local",
-        "installed_hash": "5fe9078890fad8f9c684b2a6dd5f3caf74076555d8dbe0a08aac52125b0866b0"
+        "tracking": "local"
       },
       "spacehub-write": {
-        "tracking": "local",
-        "installed_hash": "7b1afa09e2028cf1a48057018df1428f3dd3821ddae7eb1fdd74905a7a34d9a1"
+        "tracking": "local"
       },
       "mars-logs": {
-        "tracking": "local",
-        "installed_hash": "6b548627de6f9f55bd913a42ce1104b5f86e9a908d0a2750aa98aa5fd3f69a99"
+        "tracking": "local"
       },
       "chrome-devtools": {
         "tracking": "overlay",
         "repository": "chrome-devtools-mcp",
         "path": "skills/chrome-devtools",
         "overlay": "overlays/common/chrome-devtools.md",
-        "installed_hash": "6cdc11c91e737ba8cc7f6a22cf9bf2a4c5cfe2fbe6b00655b88bc352ea893398"
-      },
-      "cookie-debugging": {
-        "tracking": "overlay",
-        "repository": "chrome-devtools-mcp",
-        "path": "skills/cookie-debugging",
-        "installed_hash": "3704b940d6c4e0c132469b4151a46baee349cbb9bf87006b07759eb6c4dfcff0",
-        "overlay": "overlays/common/cookie-debugging.md"
-      },
-      "memory-leak-debugging": {
-        "tracking": "overlay",
-        "repository": "chrome-devtools-mcp",
-        "path": "skills/memory-leak-debugging",
-        "installed_hash": "13e9f842be8d92c248f1d275e2507825be144f16f5e7bb31dbd428365634ba32",
-        "overlay": "overlays/common/memory-leak-debugging.md"
-      },
-      "troubleshooting": {
-        "tracking": "overlay",
-        "repository": "chrome-devtools-mcp",
-        "path": "skills/troubleshooting",
-        "installed_hash": "92cc6b615b09eafcde8c3fa14bcb4f1a11dac76e1c86e990787b12f1345d339e",
-        "overlay": "overlays/common/troubleshooting.md"
+        "installed_hash": "f8344f1734ba617dbfc78a46b25f4730461da400fa751cf5a8d26c01cc92c6cb"
       },
       "analyze-spacehub-task": {
-        "tracking": "local",
-        "installed_hash": "066bb6b8a049b3ce30a065f8ba22c2893c9f7537491516379f3feb02a11b9b7e"
+        "tracking": "local"
       },
       "retro": {
         "tracking": "overlay",
         "repository": "mattpocock-skills",
         "path": "skills/in-progress/retro",
         "overlay": "overlays/common/retro.md",
-        "installed_hash": "09f573cdc8ca49667a7c44fe5bdcfbf196da9e410f5a142e445f2a8df84dbd83"
-      },
-      "blast-radius": {
-        "tracking": "overlay",
-        "repository": "cursor-plugins",
-        "path": "pstack/skills/blast-radius",
-        "overlay": "overlays/common/blast-radius.md",
-        "installed_hash": "e9537a88ad94169577f53fe8d79f5ed6731f4dbfeccef05f41719cc4a9cb2e1d"
+        "installed_hash": "534178ef16959080db369b5e6bfcb3aabfa17c90d8fbf711c7ceb534bdf2daf5"
       },
       "babysit-mr": {
-        "tracking": "local",
-        "installed_hash": "d9f8e58db6e2358b60b52129e3c9b206afd02850bdc1a5d2d684579348c1b8ae"
-      },
-      "typescript-best-practices": {
-        "tracking": "overlay",
-        "repository": "cursor-plugins",
-        "path": "pstack/skills/typescript-best-practices",
-        "overlay": "overlays/common/typescript-best-practices.md",
-        "installed_hash": "b958bea79dde879c54e9b3f423f215697ef0f34764fc7291a21c8139894f1fcf"
+        "tracking": "local"
       },
       "code-review": {
         "tracking": "overlay",
         "repository": "mattpocock-skills",
         "path": "skills/engineering/code-review",
         "overlay": "overlays/common/code-review.md",
-        "installed_hash": "65097897f9f7e0204b4c509eec663aea7bf58c3c1c9a312dc7e768d6a76e0423"
+        "installed_hash": "2f5fada997c9ec27a8c2f44ebc1d3d37b01d2e0a88ce656c18bd067cb168517e"
       },
       "fix-gitlab-mr-review": {
-        "tracking": "local",
-        "installed_hash": "361e30f6d3aa9d9a6b172839b6f265e45a67cfeb1ddbfa3a055fb37a45c9fcf6"
+        "tracking": "local"
       },
       "gitlab-write": {
-        "tracking": "local",
-        "installed_hash": "3b358549d1c36b83050b7462d485f39738a6201c471dab9d046759f43b106a7b"
+        "tracking": "local"
       },
       "improve-codebase-architecture": {
         "tracking": "overlay",
@@ -171,47 +112,28 @@
         "installed_hash": "762b644847d35860c8e63696bb9256a15a098567bb41feddf7a17c90ceaadafe"
       },
       "mr-review": {
-        "tracking": "local",
-        "installed_hash": "9d0f5ecee345c47fea0c48b0ea53749ec1d5acacb7447814c5400bdfb0de560c"
-      },
-      "mr-space": {
-        "tracking": "local",
-        "installed_hash": "5ac85247aedf7573c00497ce4da871a5d63b2fed3e05fbbe9658afecabef4f73"
-      },
-      "writing-for-agents": {
-        "tracking": "overlay",
-        "repository": "mattpocock-skills",
-        "path": "skills/productivity/writing-for-agents",
-        "overlay": "overlays/common/writing-for-agents.md",
-        "installed_hash": "f4ebf5625dfd271a47fe9c879f205c68131bcd0eb9fef46af835a6b52b067bad"
+        "tracking": "local"
       },
       "prompt-audit": {
-        "tracking": "local",
-        "installed_hash": "c3679016469b728f64e877e49a7bb59ab0308e43efbb768b4817fcb901c32a0a"
+        "tracking": "local"
       },
       "librarian": {
-        "tracking": "local",
-        "installed_hash": "6ff85278b1f6cdacd541f709428c6f614158bbe728d583084e155acd80269090"
+        "tracking": "local"
       },
       "fix-gitlab-mr-conflicts": {
-        "tracking": "local",
-        "installed_hash": "21fee60db90c08d64ce7975e158907fd3ad7203dcd6b75ce17b8b1c236a7e961"
+        "tracking": "local"
       },
       "telegram-send": {
-        "tracking": "local",
-        "installed_hash": "bd252563ab1afc9211e61eafca507d72fe2aa28fca5fd2667a646bcffcd4f474"
+        "tracking": "local"
       },
       "update-proxies": {
-        "tracking": "local",
-        "installed_hash": "765606181c58b00f48b499e1cf9fc02f7f6b786f9682e0c456c4d88220ae2df6"
+        "tracking": "local"
       },
       "ambition": {
-        "tracking": "local",
-        "installed_hash": "c3ed9527e7773c2fd02aa4b21b4831eb64efa057a0e237f3355a0688ea8540b6"
+        "tracking": "local"
       },
       "html-artifact": {
-        "tracking": "local",
-        "installed_hash": "0c65d0ffdcd30630290bac2a48584fcfd6ef1e620ab3b62d937aad0c5bd7e357"
+        "tracking": "local"
       },
       "publish-artifact-page": {
         "tracking": "overlay",
@@ -232,6 +154,21 @@
         "path": "skills/work-achievement-log",
         "overlay": "overlays/common/work-achievement-log.md",
         "installed_hash": "3c5d0ca391d1674a672fd96ba3afe9d9f129c7bebdf9bd57c420655063f9830c"
+      },
+      "lplan": {
+        "tracking": "exact",
+        "repository": "lucas-skills",
+        "path": "skills/lplan",
+        "installed_hash": "08f917d148844fb1257ebd9699dd0cdff010a962e0843e6c017faf710638936b"
+      },
+      "simplify": {
+        "tracking": "local"
+      },
+      "catch-up": {
+        "tracking": "local"
+      },
+      "first-principles": {
+        "tracking": "local"
       }
     },
     "pi": {
@@ -245,28 +182,22 @@
     },
     "antigravity": {
       "arena": {
-        "tracking": "local",
-        "installed_hash": "bb5f92341faa5d34233753ac942423e90128b75e98bb4762ed534bf5086766c0"
+        "tracking": "local"
       },
       "deepseeks": {
-        "tracking": "local",
-        "installed_hash": "5392e99419068e5996a6b08563a6aede1103ffb16834edc4ff1a9e4f298ea3bf"
+        "tracking": "local"
       },
       "figma-mcp": {
-        "tracking": "local",
-        "installed_hash": "3c82fd32f4fe78cffcbb5323bc70470ea42361b6676f54ed8a8905155220c032"
+        "tracking": "local"
       },
       "mr-echat": {
-        "tracking": "local",
-        "installed_hash": "00edee838cc4a1094384027aee26375f048d4dc1dc6b4866ceb076d9668d0662"
+        "tracking": "local"
       },
       "review-auto": {
-        "tracking": "local",
-        "installed_hash": "e6c6d664efa2d3fc12b7ac32d953d17907ffca682091db97b8d3076944c793b2"
+        "tracking": "local"
       },
       "task-to-mr": {
-        "tracking": "local",
-        "installed_hash": "2a5572e1bbd413dc27d187c85eeca235d6925b5876c7f869e755fd620e2dd421"
+        "tracking": "local"
       }
     }
   }

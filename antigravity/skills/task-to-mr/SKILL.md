@@ -54,9 +54,7 @@ for the base, branch, isolation and dependencies.
 ## Implementation and evidence
 
 Choose the order of work and commit boundaries. Keep the change scoped to the
-agreed behavior and platforms. Follow each repository's standards. Use
-[typescript-best-practices](../typescript-best-practices/SKILL.md) for complex
-typing, narrowing, generics, public contracts and API design.
+agreed behavior and platforms. Follow each repository's standards.
 
 - For bugs, reproduce the failure and verify the same scenario after the fix.
   If reproduction is blocked, explain the gap and test the nearest reliable boundary.
@@ -70,11 +68,17 @@ typing, narrowing, generics, public contracts and API design.
 
 ## Independent review
 
-For shared state, lifecycle, contracts, CI or external boundaries, check
-[blast-radius](../blast-radius/SKILL.md) across the change. Use
-[review-auto](../review-auto/SKILL.md) in `mode=auto` for one integrated
-review of the complete change. Follow its complexity policy and two-round cap.
-Resolve material risks before publication. Include the outcome in MR notes.
+Obvious localized fixes (one repository, layout/CSS/assets/text or a small bug
+with no shared state, protocols, migrations, or cross-service contracts) may
+skip external review when local checks and UI verification confirm the behavior.
+
+For changes touching business logic, async state, shared state, contracts, CI,
+or multiple services, use [review-auto](../review-auto/SKILL.md) in `mode=auto`
+for one integrated review of the complete change (for complex or high-risk
+changes, `review-auto` uses Carbon with an integrated blast-radius pass). Follow
+its reviewer selection, complexity budget and two-round cap. Resolve or
+explicitly decline (`wontfix` with rationale) every review finding before
+publication. Include the outcome in MR notes.
 
 ## Delivery
 

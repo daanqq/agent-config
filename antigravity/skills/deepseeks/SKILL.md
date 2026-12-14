@@ -1,6 +1,6 @@
 ---
 name: deepseeks
-description: Run a parallel DeepSeek Flash research swarm via T3 Code delegate_task across disjoint slices, then synthesize and spot-check losslessly in the parent model. Use only when the user mentions "deepseeks".
+description: Run a parallel DeepSeek Flash research swarm via T3 Code delegate_task across disjoint slices, then synthesize and spot-check losslessly in the parent model. Use only when the user mentions "deepseeks" or another skill (e.g. simplify) composes it.
 ---
 
 # DeepSeeks
@@ -9,9 +9,9 @@ Spend cheap parallel DeepSeek Flash compute for breadth across **disjoint** rese
 
 ## Runner
 
-Call `orchestrator_capabilities` once, then launch the whole wave in one turn via `call_mcp_tool` (`ServerName: "t3-code"`, `ToolName: "delegate_task"`, `Arguments: {clientRequestId, mode: "async", role: "research", isolation: "shared", title, target, task}`; never send placeholder `task` or `target: null`):
+Call `orchestrator_capabilities` once, then launch the whole wave in one assistant turn with parallel `delegate_task` calls: in Antigravity via `call_mcp_tool` (`ServerName: "t3-code"`, `ToolName: "delegate_task"`, `Arguments` JSON object), in Codex via direct `delegate_task` tool calls (never 1 worker per turn). Every call must pass `"clientRequestId"`, `"mode": "async"`, `"role": "research"`, `"isolation": "shared"`, `"title"`, `"target"`, and `"task"` (never placeholder `"task"` or `"target": null`):
 
-- **Worker target:** `{providerInstanceId: "acpRegistry_deepseek_harness", model: '["opencode-go","deepseek-v4.1-flash"]', options: {reasoning_effort: "high"}}`.
+- **Worker target:** `{"providerInstanceId": "acpRegistry_deepseek_harness", "model": "[\"opencode-go\",\"deepseek-v4.1-flash\"]", "options": {"reasoning_effort": "high"}}`.
 - Keep every worker on `acpRegistry_deepseek_harness` (do not mix with `opencode` or `pi`; `dsh-acp-mux` + `dsh-llm-concurrency` already handle multiplexing, concurrency capping, and rate-limit cooldown). If `acpRegistry_deepseek_harness` is missing from `orchestrator_capabilities`, report it as a blocker instead of substituting silently.
 - **Wave sizing:** `0` workers (work inline) when a few files or 1-2 queries settle it; typically `3-10` workers; soft cap `<= 12` per wave.
 - **Async lifecycle:** launch all workers for the wave in one turn, end the turn, and wait reactively (never poll `task_status` on still-running workers). When a `[completed]` notification arrives, call `task_status` only for that finished `taskId` if its reply is truncated. If a worker drops or fails, retry once with a fresh `clientRequestId`, or record the missing slice explicitly in synthesis.

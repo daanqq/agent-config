@@ -288,6 +288,8 @@ def main(argv: list[str] | None = None) -> int:
             elif tracking == "local":
                 if any(key in skill for key in ("repository", "path", "overlay")):
                     errors.append(f"{scope}/{name}: local skill has upstream fields")
+                if "installed_hash" in skill:
+                    errors.append(f"{scope}/{name}: local skill must not declare installed_hash")
             else:
                 repo_name, source_path = skill.get("repository"), skill.get("path")
                 if repo_name not in data.get("repositories", {}) or not isinstance(source_path, str) or not source_path or not _safe_manifest_relative(source_path):
@@ -298,25 +300,25 @@ def main(argv: list[str] | None = None) -> int:
                         errors.append(f"{scope}/{name}: missing or unsafe semantic overlay")
                 elif "overlay" in skill:
                     errors.append(f"{scope}/{name}: exact skill must not declare an overlay")
-            installed = directory_hash(skill_dir)
-            recorded = skill.get("installed_hash")
-            drift = recorded != installed
-            if drift and not (args.refresh_installed_hashes and scope in selected):
-                errors.append(f"{scope}/{name}: installed hash drift ({installed})")
-            elif args.refresh_installed_hashes and scope in selected:
-                skill["installed_hash"] = installed
-            if args.check_sources and scope in selected and tracking in {"exact", "overlay"} and skill.get("repository") in data.get("repositories", {}):
-                repo_record = data["repositories"][skill["repository"]]
-                repo = Path.home() / ".cache" / "checkouts" / repo_record["cache"]
-                if not (repo / ".git").exists():
-                    errors.append(f"{scope}/{name}: missing cached repository {repo}")
-                else:
-                    try:
-                        source = archive_hash(repo, repo_record["revision"], skill["path"])
-                        if tracking == "exact" and source != installed:
-                            errors.append(f"{scope}/{name}: exact copy differs from locked upstream")
-                    except (subprocess.CalledProcessError, OSError, tarfile.TarError) as exc:
-                        errors.append(f"{scope}/{name}: cannot read locked source: {exc}")
+                installed = directory_hash(skill_dir)
+                recorded = skill.get("installed_hash")
+                drift = recorded != installed
+                if drift and not (args.refresh_installed_hashes and scope in selected):
+                    errors.append(f"{scope}/{name}: installed hash drift ({installed})")
+                elif args.refresh_installed_hashes and scope in selected:
+                    skill["installed_hash"] = installed
+                if args.check_sources and scope in selected and skill.get("repository") in data.get("repositories", {}):
+                    repo_record = data["repositories"][skill["repository"]]
+                    repo = Path.home() / ".cache" / "checkouts" / repo_record["cache"]
+                    if not (repo / ".git").exists():
+                        errors.append(f"{scope}/{name}: missing cached repository {repo}")
+                    else:
+                        try:
+                            source = archive_hash(repo, repo_record["revision"], skill["path"])
+                            if tracking == "exact" and source != installed:
+                                errors.append(f"{scope}/{name}: exact copy differs from locked upstream")
+                        except (subprocess.CalledProcessError, OSError, tarfile.TarError) as exc:
+                            errors.append(f"{scope}/{name}: cannot read locked source: {exc}")
     if args.refresh_installed_hashes and not errors:
         MANIFEST.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     counts = ", ".join(f"{scope}={len(physical[scope])}" for scope in SCOPES)

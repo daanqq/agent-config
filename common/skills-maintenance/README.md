@@ -3,16 +3,19 @@
 `check.py` validates the schema-2 shared inventory for `common`, `pi`, and
 `antigravity`. It never fetches or updates a repository. The manifest remains the
 source of truth for the named repository locks, provenance (`local`,
-`exact`, or `overlay`), and installed hashes.
+`exact`, or `overlay`), and installed hashes for upstream-tracked
+(`exact` and `overlay`) skills.
 
 The physical inventories are `common/skills`, `pi/agent/skills`, and
 `antigravity/skills`.
 Client links may point only relatively to the matching `common/skills/<name>`;
-they are aliases, not client-owned inventory. Hashes cover path, kind, content,
-and Git's executable bit, not group-write permissions that Git does not retain.
-This keeps checkouts and Git archives verifiable across different umasks.
+they are aliases, not client-owned inventory. Installed hashes apply only to
+`exact` and `overlay` skills (`local` skills omit `installed_hash` and need no
+hash refresh after edits, only structural checks). Hashes cover path, kind,
+content, and Git's executable bit, not group-write permissions that Git does not
+retain. This keeps checkouts and Git archives verifiable across different umasks.
 Overlay paths are relative to this maintenance directory (for
-example `overlays/common/blast-radius.md`).
+example `overlays/common/code-review.md`).
 
 ```bash
 python3 common/skills-maintenance/check.py
@@ -23,7 +26,8 @@ python3 common/skills-maintenance/check.py --refresh-installed-hashes
 
 Refreshing is transactional: unknown entries, collisions, broken links,
 frontmatter, source, overlay, or other structural errors prevent writing the
-manifest. Only installed-hash drift in the selected scope is refreshable.
+manifest. Only installed-hash drift on `exact` and `overlay` skills in the
+selected scope is refreshable.
 
 ## Reconciling upstream skills
 

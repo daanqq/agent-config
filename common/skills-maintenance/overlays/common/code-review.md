@@ -20,14 +20,13 @@
 
 Adapted from the Claude Code built-in `/code-review`:
 
-- A Correctness axis with diff-bounded scan (reading enclosing functions for context without auditing pre-existing issues), removed-behavior, and TS/React pitfall angles; deep caller tracing defers to `blast-radius`.
-- A finding contract requiring `Severity` (`P0/blocker`, `P1/should`, `P2/nit`), `Confidence: N/100` (with materiality gate dropping `< 80/100`, pre-existing bugs, and technically real but contrived/low-ROI edge cases), no rewritten replacement patches in findings, and section-specific evidence: realistic reachable failure scenario without unstated assumptions, quoted rule or smell with concrete cost, quoted spec line, or exact deletable item with behavior-preservation rationale.
+- A Correctness axis with diff-bounded scan (reading enclosing functions for context without auditing pre-existing issues), removed-behavior, and TS/React pitfall angles.
+- A finding contract requiring `Severity` (`P0/blocker`, `P1/should`, `P2/nit`, with rare/contrived scenarios capped at `P2/nit` and never `P1/should`), `Confidence: N/100` (with materiality gate dropping `< 80/100`, pre-existing bugs, and technically real but contrived/low-ROI edge cases), `Fix footprint` (`trivial | local | structural`), an explicit Do NOT flag list, no rewritten replacement patches in findings, and section-specific evidence: real post-merge producer and realistic production likelihood without unstated assumptions, quoted rule or smell with concrete cost, quoted spec line, or exact deletable item with behavior-preservation rationale.
 - Only the running harness's global instructions and the `CLAUDE.md` / `AGENTS.md` files governing the changed paths as standards sources, flagged only with an exact quoted rule.
 - `Reinvented Helper` and `Shallow Fix` in the smell baseline.
 - `Restating Comment` in the smell baseline: an added comment that retells the code.
-- A dedicated `## Subtraction` report section collecting exact deletable functions, parameters, flags, fallback branches, wrappers, restating comments, and redundant tests without losing required behavior.
-- A parent verification pass using a refutation mindset (default to DROP unless all 4 materiality/ROI gates pass) with CONFIRMED / PLAUSIBLE / REFUTED-NON-MATERIAL verdicts, then per-section dedup and severity order. Avoid arbitrary finding quotas.
-- A reminder to run check commands (`lint`, `test`, `typecheck`) via `python3 "$HOME/.local/bin/run-check.py" --tail 40 -- <cmd>` instead of piping them into `head` or `tail`.
+- An optional `## Subtraction` report section (omitted when clean) collecting exact deletable functions, parameters, flags, fallback branches, wrappers, restating comments, and redundant tests without losing required behavior.
+- A parent/standalone verification pass using a refutation mindset (default to DROP unless all 4 materiality/ROI gates pass; delegated reviewers emit `CANDIDATE` findings without self-stamping `CONFIRMED`) with CONFIRMED / PLAUSIBLE / REFUTED-NON-MATERIAL verdicts, then per-section dedup and severity order. Avoid arbitrary finding quotas.
 
 ## Acceptance
 

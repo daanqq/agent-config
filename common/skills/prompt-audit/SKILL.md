@@ -6,8 +6,6 @@ disable-model-invocation: true
 
 Read-only audit of a project's agent instruction files. Produce a prioritized report and proposed unified diffs; do not modify instruction files unless the user explicitly asks to apply changes.
 
-Read [`../writing-for-agents/SKILL.md`](../writing-for-agents/SKILL.md) before proposing rewrites or disclosure splits.
-
 ## Process
 
 ### 1. Inventory active context

@@ -1,6 +1,6 @@
 ---
 name: babysit-mr
-description: Wait for a GitLab merge request's pipeline and review activity, and fix what the change broke.
+description: Monitor a GitLab merge request's pipeline and review activity, and handle CI flakes or review follow-ups.
 disable-model-invocation: true
 compatibility: Requires Python 3.10+ and glab authenticated for the MR host.
 ---
@@ -9,69 +9,26 @@ compatibility: Requires Python 3.10+ and glab authenticated for the MR host.
 
 ## Waiting
 
-Wait through `mr-wait` (linked into `~/.local/bin/mr-wait`, or `scripts/mr-wait` from this skill's directory). Never write your own polling, `until`, or `sleep` loop: hand-made loops have run silently for hours on a lost cwd or a status they never matched.
+- **In T3 Code (default):** call `watch_pull_request` with the full GitLab MR URL and end your turn to wait for notifications. Stop watching before handback (`unwatch_pull_request`). Never write manual `sleep` or `until` polling loops.
+- **Fallback (`mr-wait`):** use `mr-wait` (`~/.local/bin/mr-wait` or `scripts/mr-wait` in this skill) outside T3 Code, inside delegated subagents where `watch_pull_request` is unavailable, or when a downstream `created` job sits behind a `manual` gate (which `watch_pull_request` treats as `pending`; see `docs/agent/pipeline.md`).
 
 ```bash
 mr-wait <mr-url> [--until pipeline|any-change] [--sha <commit>] [--timeout 90]
 ```
 
-- `--sha` (alias `--expected-head`) waits until GitLab updates the MR head to that commit (and exits `checking`/`unchecked` merge status) before evaluating conflicts or pipelines; pass `--sha "$(git rev-parse HEAD)"` right after `git push`.
+- Pass `--sha "$(git rev-parse HEAD)"` right after `git push` so it waits until GitLab updates the MR head.
+- `pipeline` (default) treats `manual` as terminal (checks passed and stopped at a manual job such as `container_build`); report it immediately. `any-change` wakes on the first new event (reviews/comments).
+- Exit codes: `0` = condition met or MR merged; `1` = action needed (failed/canceled pipeline, conflicts, timeout, unreachable); `2` = bad input or another live watcher already holds the MR (do not start a second one).
+- Run `mr-wait` as a single background command and wait for its completion notification (never post "still waiting"). Restart it after each push or resolved exit 1.
 
-- `pipeline` (default) exits when the head pipeline reaches a final status.
-  `manual` is final: the pipeline passed and stopped at a manual job such as
-  `container_build`. Report it at once; it will not move on its own.
-- `any-change` exits on the first new event. Use it to wait for reviewers.
+## Pipeline, review, and target branch rules
 
-It prints one line per event and exits 0 when the condition is met or the MR
-merged, 1 when it needs you (failed or canceled pipeline, conflicts, no pipeline
-for the head, closed MR, timeout, GitLab unreachable), 2 on bad input or when
-another watcher already holds the MR. On 2 from a live watcher, do not start a
-second one.
+- **Failed jobs:** inspect the job log (`glab ci trace <job-id>` or `glab api projects/<id>/jobs/<job-id>/trace`) before acting.
+  - Caused by the diff: reproduce locally with the job's command, fix, verify, push, and resume watching.
+  - Infrastructure flake (runner/network/registry/timeout with no code signal): retry once with `glab ci retry <job-id>`. A second identical failure is a blocker to report.
+  - Already failing on the target branch: verify against the target's latest pipeline and report with the link instead of fixing unrelated code.
+- **Manual jobs:** never start `container_build`, `deploy:*`, or retry beyond one flake without an explicit user instruction.
+- **Review discussions:** handle unresolved threads via [`fix-gitlab-mr-review`](../fix-gitlab-mr-review/SKILL.md). Keep fixes scoped to real issues in the intended flow; decline low-ROI requests with a reason.
+- **Target branch conflicts:** update only if the user asked to keep the MR current; use the repository's documented merge method (EChat: `git merge origin/<target>`, never rebase or force-push unless requested), recheck, push, and resume watching. Otherwise report the conflict.
 
-Run it with a monitor that wakes you on each line when the harness has one
-(Claude Code: Monitor); otherwise as one background command and wait for its
-exit notification. Start it again after every push and after handling an exit 1.
-It remembers reported events, so nothing that arrived in between is lost. When
-an event needs no action, stay silent; never post "still waiting".
-
-## Pipeline failures
-
-Read the failed job's log (`glab ci trace <job-id>` in the repository, or
-`glab api projects/<id>/jobs/<job-id>/trace`) before changing anything, and
-classify the failure:
-
-- **Caused by the diff**: reproduce it locally with the job's command, fix it,
-  rerun that command, push, and restart the watcher.
-- **Infrastructure flake** (runner, network, registry, cache, timeout with no
-  code signal): retry that job once with `glab ci retry <job-id>`. A second
-  identical failure is a blocker to report.
-- **Already failing on the target branch**: check the target's latest pipeline.
-  Report it with the link instead of fixing unrelated code.
-
-Never start manual jobs (`container_build`, `deploy:*`) or retry anything beyond
-one flake without an explicit user instruction.
-
-## Review activity
-
-Comments, threads, approvals, and change requests are news, not orders. Handle
-unresolved discussions with the
-[`fix-gitlab-mr-review`](../fix-gitlab-mr-review/SKILL.md) workflow: it owns
-triage, mechanical fixes, product-decision questions, and reply approval.
-
-Keep the MR at the size its goal needs. Review loops grow an MR one
-cheap-looking fix at a time: fix real bugs in the intended case, decline the
-rest with a reason and list them as follow-ups.
-
-## Target branch
-
-When `mr-wait` reports that the target moved and touches this MR's files, or
-that the MR conflicts, update the branch with the repository's documented method
-(EChat: `git merge origin/<target>`, never rebase or force-push without an
-explicit request), recheck the touched behavior, push, and restart the watcher.
-Without an earlier instruction to keep the MR current, report it instead.
-
-## Done
-
-Done when `mr-wait --until pipeline` exits 0 on the current head and every event
-it printed is fixed, reported, or deliberately left to the user. Report the MR
-link, head SHA, final pipeline status with its link, and what remains manual.
+Done when the current head pipeline reaches a terminal state (success or waiting only on manual jobs) and every observed event is resolved or reported with MR URL, head SHA, pipeline URL/status, and remaining manual jobs.
