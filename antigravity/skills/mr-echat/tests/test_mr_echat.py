@@ -338,9 +338,98 @@ class MrEchatTests(unittest.TestCase):
                 create = next(call for call in glab_calls if call[:2] == ("mr", "create"))
                 self.assertEqual(create[create.index("--title") + 1], "fix pending file #T-123")
                 self.assertEqual(create[create.index("--description") + 1], "### Описание\n\nТекст.")
+                self.assertNotIn("--draft", create)
                 self.assertFalse(workspace.exists())
             finally:
                 shutil.rmtree(workspace, ignore_errors=True)
+
+    def test_ship_with_draft_passes_draft_flag_only_on_create(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            remote = root / "remote.git"
+            repo = root / "repo"
+
+            def git(*args: str) -> str:
+                return subprocess.run(
+                    ["git", *args], cwd=repo, check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+                ).stdout.strip()
+
+            subprocess.run(["git", "init", "--bare", "--initial-branch=master", remote], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["git", "clone", str(remote), str(repo)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            git("config", "user.name", "Test User")
+            git("config", "user.email", "test@example.com")
+            template = repo / ".gitlab" / "merge_request_templates" / "Default.md"
+            template.parent.mkdir(parents=True)
+            template.write_text("https://spacehub.esoft.tech/entity/T-…\n", encoding="utf-8")
+            (repo / "file.txt").write_text("before\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-m", "initial")
+            git("push", "-u", "origin", "master")
+            git("switch", "-c", "feature/T-123")
+            (repo / "file.txt").write_text("draft change\n", encoding="utf-8")
+
+            with patch.object(mr_echat, "existing_mr", return_value=None):
+                prepared = mr_echat.prepare(SimpleNamespace(repo=str(repo), branch=None, target_branch=None))
+            workspace = Path(prepared["workspace"])
+            try:
+                notes = workspace / "notes.md"
+                notes.write_text("Ran unit tests: passed.\n", encoding="utf-8")
+                answer = "<title>fix draft file #T-123</title>\n<description>\n### Описание\n\nТекст.\n</description>\n"
+                with patch.object(mr_echat, "ask_model", return_value=answer):
+                    mr_echat.generate(
+                        SimpleNamespace(state=prepared["state_path"], notes_file=str(notes), title=None)
+                    )
+
+                glab_calls: list[tuple[str, ...]] = []
+
+                def fake_glab(_repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+                    glab_calls.append(args)
+                    return subprocess.CompletedProcess(args, 0, stdout="https://gitlab.example/mr/2\n", stderr="")
+
+                with patch.object(mr_echat, "existing_mr", return_value=None), patch.object(mr_echat, "glab", fake_glab):
+                    shipped = mr_echat.ship(
+                        SimpleNamespace(state=prepared["state_path"], force_with_lease=False, draft=True)
+                    )
+                self.assertEqual(shipped["status"], "created")
+                self.assertTrue(shipped["draft"])
+                create = next(call for call in glab_calls if call[:2] == ("mr", "create"))
+                self.assertIn("--draft", create)
+            finally:
+                shutil.rmtree(workspace, ignore_errors=True)
+
+            (repo / "file.txt").write_text("followup change\n", encoding="utf-8")
+            existing = {"ref": "2", "url": "https://gitlab.example/mr/2", "target_branch": "master"}
+            with patch.object(mr_echat, "existing_mr", return_value=existing), patch.object(
+                mr_echat, "mr_description", return_value="### Описание\n\nТекст."
+            ):
+                prepared_update = mr_echat.prepare(SimpleNamespace(repo=str(repo), branch=None, target_branch=None))
+            update_workspace = Path(prepared_update["workspace"])
+            try:
+                notes = update_workspace / "notes.md"
+                notes.write_text("Follow-up.\n", encoding="utf-8")
+                answer = "<title>update draft file #T-123</title>\n<description>\n### Описание\n\nОбновлено.\n</description>\n"
+                with patch.object(mr_echat, "ask_model", return_value=answer):
+                    mr_echat.generate(
+                        SimpleNamespace(state=prepared_update["state_path"], notes_file=str(notes), title=None)
+                    )
+
+                update_glab_calls: list[tuple[str, ...]] = []
+
+                def fake_update_glab(_repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+                    update_glab_calls.append(args)
+                    return subprocess.CompletedProcess(args, 0, stdout="updated\n", stderr="")
+
+                with patch.object(mr_echat, "existing_mr", return_value=existing), patch.object(
+                    mr_echat, "glab", fake_update_glab
+                ):
+                    updated = mr_echat.ship(
+                        SimpleNamespace(state=prepared_update["state_path"], force_with_lease=False, draft=True)
+                    )
+                self.assertEqual(updated["status"], "updated")
+                update_call = next(call for call in update_glab_calls if call[:2] == ("mr", "update"))
+                self.assertNotIn("--draft", update_call)
+            finally:
+                shutil.rmtree(update_workspace, ignore_errors=True)
 
     def test_link_rewrites_only_the_related_block(self) -> None:
         mrs = {

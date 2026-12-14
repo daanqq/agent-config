@@ -953,7 +953,10 @@ def publish(args: argparse.Namespace) -> dict[str, Any]:
             username = json.loads(user_result.stdout).get("username")
         except json.JSONDecodeError:
             username = None
+    draft = bool(getattr(args, "draft", False))
     command = ["mr", "create", "--title", title, "--description", description, "--yes"]
+    if draft:
+        command.append("--draft")
     if username:
         command.extend(("--assignee", username))
     if state.get("target_branch"):
@@ -988,7 +991,10 @@ def publish(args: argparse.Namespace) -> dict[str, Any]:
     state["published"] = True
     state["mr_url"] = url
     write_json(Path(args.state).expanduser().resolve(), state)
-    return {"status": "created", "url": url, "target_branch": state.get("target_branch")}
+    payload: dict[str, Any] = {"status": "created", "url": url, "target_branch": state.get("target_branch")}
+    if draft:
+        payload["draft"] = True
+    return payload
 
 
 def require_cwd_outside(workspace: Path) -> None:
@@ -1061,7 +1067,12 @@ def ship(args: argparse.Namespace) -> dict[str, Any]:
     if pushed["status"] != "pushed":
         return pushed
     published = publish(
-        argparse.Namespace(state=args.state, title_file=title_file, description_file=state["description_path"])
+        argparse.Namespace(
+            state=args.state,
+            title_file=title_file,
+            description_file=state["description_path"],
+            draft=bool(getattr(args, "draft", False)),
+        )
     )
     _, state = load_state(args.state)
     cleaned = cleanup(argparse.Namespace(state=args.state))
@@ -1094,10 +1105,12 @@ def parser() -> argparse.ArgumentParser:
     ship_parser = sub.add_parser("ship")
     ship_parser.add_argument("--state", required=True)
     ship_parser.add_argument("--force-with-lease", action="store_true")
+    ship_parser.add_argument("--draft", action="store_true")
     publish_parser = sub.add_parser("publish")
     publish_parser.add_argument("--state", required=True)
     publish_parser.add_argument("--title-file")
     publish_parser.add_argument("--description-file", required=True)
+    publish_parser.add_argument("--draft", action="store_true")
     cleanup_parser = sub.add_parser("cleanup")
     cleanup_parser.add_argument("--state", required=True)
     cleanup_parser.add_argument("--force", action="store_true")

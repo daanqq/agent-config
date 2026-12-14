@@ -1,6 +1,6 @@
 ---
 name: mr-echat
-description: Commit, push, and create/update linked EChat GitLab MRs. Use when asked to publish an EChat MR, update its text, or in task-to-mr publish. Not for Space (mr-space), plain commits, or MR review.
+description: Commit, push, and create/update linked EChat GitLab MRs. Use when asked to publish an EChat MR, update its text, or in task-to-mr publish. Not for Space services (see docs/agent/space-integrations.md), plain commits, or MR review.
 argument-hint: "<what to do, optionally including repository paths>"
 compatibility: Requires Git, Python 3.10+, glab, an authenticated GitLab account, and pi with the openai-codex provider.
 ---
@@ -109,10 +109,10 @@ When the user later asks for text changes, edit `title_path` or `description_pat
 Run once:
 
 ```bash
-python3 "$SKILL_ROOT/scripts/mr_echat.py" ship --state <state_path>
+python3 "$SKILL_ROOT/scripts/mr_echat.py" ship --state <state_path> [--draft]
 ```
 
-It commits when `included_paths` is non-empty, pushes, rechecks the branch and pushed commit, creates or updates the MR, and removes this run's workspace. If it reports that the repository state changed after preparation, prepare, generate, check the text, and ship again.
+Pass `--draft` when the caller or workflow requires creating a new MR as a GitLab Draft MR (ignored when updating an existing MR). It commits when `included_paths` is non-empty, pushes, rechecks the branch and pushed commit, creates or updates the MR, and removes this run's workspace. If it reports that the repository state changed after preparation, prepare, generate, check the text, and ship again.
 
 If it reports `needs-force-with-lease`, explain that the remote branch contains commits absent locally and ask for a separate confirmation. Only then run:
 
