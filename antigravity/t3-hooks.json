@@ -26,5 +26,19 @@
         ]
       }
     ]
+  },
+  "mcp-guards": {
+    "PreToolUse": [
+      {
+        "matcher": "^call_mcp_tool$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.local/libexec/agent-config/grep-literal-glob\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
   }
 }

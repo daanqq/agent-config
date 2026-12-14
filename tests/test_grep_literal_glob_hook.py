@@ -345,6 +345,90 @@ class GrepLiteralGlobHookTests(unittest.TestCase):
                            if group.get("matcher") == "^run_command$"
                            for handler in group.get("hooks", [])]
             self.assertEqual(sum(handler.get("command") == HOOK_COMMAND for handler in ag_handlers), 1, rel)
+        t3_hooks = json.loads((ROOT / "antigravity/t3-hooks.json").read_text())
+        mcp_handlers = [handler for entry in t3_hooks.values()
+                        for group in entry.get("PreToolUse", [])
+                        if group.get("matcher") == "^call_mcp_tool$"
+                        for handler in group.get("hooks", [])]
+        self.assertEqual(sum(handler.get("command") == HOOK_COMMAND for handler in mcp_handlers), 1)
+
+    def test_antigravity_delegate_task_validation(self):
+        def invoke_mcp(server_name, tool_name, arguments):
+            payload = {
+                "hookEventName": "PreToolUse",
+                "toolCall": {
+                    "id": "toolu_mcp_1",
+                    "name": "call_mcp_tool",
+                    "args": {
+                        "ServerName": server_name,
+                        "ToolName": tool_name,
+                        "Arguments": arguments,
+                    },
+                },
+                "cwd": "/nonexistent",
+            }
+            return subprocess.run([str(self.hook)], input=json.dumps(payload),
+                                  text=True, capture_output=True, timeout=5)
+
+        canonical = '{"providerInstanceId":"acpRegistry_deepseek_harness","model":"[\\"opencode-go\\",\\"deepseek-v4.1-flash\\"]","options":{"reasoning_effort":"high"}}'
+
+        for label, arguments in [
+            ("target array with null", {"task": "Inspect auth flow", "target": [None]}),
+            ("target null", {"task": "Inspect auth flow", "target": None}),
+            ("target number", {"task": "Inspect auth flow", "target": 42}),
+            ("target bool", {"task": "Inspect auth flow", "target": True}),
+            ("target empty object", {"task": "Inspect auth flow", "target": {}}),
+            ("target empty provider", {"task": "Inspect auth flow", "target": {"providerInstanceId": "  ", "model": "m"}}),
+            ("target non-string model", {"task": "Inspect auth flow", "target": {"providerInstanceId": "p", "model": ["a", "b"]}}),
+            ("target invalid json string", {"task": "Inspect auth flow", "target": "{bad json"}),
+            ("target json string null", {"task": "Inspect auth flow", "target": "null"}),
+            ("target json string array", {"task": "Inspect auth flow", "target": "[null]"}),
+            ("empty task", {"task": "   ", "target": {"providerInstanceId": "p", "model": "m"}}),
+            ("missing task", {"target": {"providerInstanceId": "p", "model": "m"}}),
+            ("placeholder task", {"task": "placeholder", "target": {"providerInstanceId": "p", "model": "m"}}),
+            ("dummy task", {"task": "dummy"}),
+            ("todo task", {"task": "TODO"}),
+            ("ellipsis task", {"task": "..."}),
+        ]:
+            with self.subTest(denied=label):
+                res = invoke_mcp("t3-code", "delegate_task", arguments)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                out = json.loads(res.stdout)
+                self.assertEqual(out["decision"], "deny")
+                self.assertIn(canonical, out["reason"])
+
+        for label, server, tool, arguments in [
+            ("valid object target", "t3-code", "delegate_task", {
+                "task": "Inspect auth flow",
+                "target": {
+                    "providerInstanceId": "acpRegistry_deepseek_harness",
+                    "model": '["opencode-go","deepseek-v4.1-flash"]',
+                    "options": {"reasoning_effort": "high"},
+                },
+            }),
+            ("valid json string target", "t3-code", "delegate_task", {
+                "task": "Inspect auth flow",
+                "target": canonical,
+            }),
+            ("valid omitted target", "t3-code", "delegate_task", {
+                "task": "Inspect auth flow",
+            }),
+            ("valid provider only", "t3-code", "delegate_task", {
+                "task": "Inspect auth flow",
+                "target": {"providerInstanceId": "acpRegistry_deepseek_harness"},
+            }),
+            ("valid model only", "t3-code", "delegate_task", {
+                "task": "Inspect auth flow",
+                "target": {"model": "gemini-4-neon"},
+            }),
+            ("other t3-code tool", "t3-code", "orchestrator_capabilities", {}),
+            ("other server", "sph-issues", "delegate_task", {"task": "", "target": None}),
+            ("unknown arguments shape fail-open", "t3-code", "delegate_task", None),
+        ]:
+            with self.subTest(allowed=label):
+                res = invoke_mcp(server, tool, arguments)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(json.loads(res.stdout), {"decision": "allow"})
 
     def test_antigravity_pretooluse_contract(self):
         def invoke_ag(command, tool_name="run_command", extra_args=None):

@@ -679,6 +679,93 @@ func writeAntigravityDecision(payload map[string]any) int {
 
 const antigravityDefaultNotificationTimeoutSeconds = 180
 
+const delegateTargetExample = `{"providerInstanceId":"acpRegistry_deepseek_harness","model":"[\"opencode-go\",\"deepseek-v4.1-flash\"]","options":{"reasoning_effort":"high"}}`
+
+var placeholderTasks = map[string]bool{
+	"placeholder": true,
+	"dummy":       true,
+	"todo":        true,
+	"tbd":         true,
+	"...":         true,
+}
+
+func delegateDenyReason(detail string) string {
+	return fmt.Sprintf("Invalid t3-code delegate_task arguments: %s. Canonical target example: %s", detail, delegateTargetExample)
+}
+
+func validateDelegateTarget(raw json.RawMessage) string {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return delegateDenyReason("target must be a JSON object, not null")
+	}
+	var targetObj map[string]json.RawMessage
+	switch trimmed[0] {
+	case '{':
+		if json.Unmarshal(raw, &targetObj) != nil || targetObj == nil {
+			return delegateDenyReason("target must be a valid JSON object")
+		}
+	case '"':
+		var targetStr string
+		if json.Unmarshal(raw, &targetStr) != nil {
+			return delegateDenyReason("target string could not be decoded")
+		}
+		inner := strings.TrimSpace(targetStr)
+		if inner == "" || inner[0] != '{' || json.Unmarshal([]byte(inner), &targetObj) != nil || targetObj == nil {
+			return delegateDenyReason("target JSON string must decode to a JSON object")
+		}
+	default:
+		return delegateDenyReason("target must be a JSON object, not an array or primitive")
+	}
+	rawProvider, hasProvider := targetObj["providerInstanceId"]
+	rawModel, hasModel := targetObj["model"]
+	if !hasProvider && !hasModel {
+		return delegateDenyReason("target must include non-empty providerInstanceId or model")
+	}
+	if hasProvider {
+		var provider string
+		if json.Unmarshal(rawProvider, &provider) != nil || strings.TrimSpace(provider) == "" {
+			return delegateDenyReason("target.providerInstanceId must be a non-empty string")
+		}
+	}
+	if hasModel {
+		var model string
+		if json.Unmarshal(rawModel, &model) != nil || strings.TrimSpace(model) == "" {
+			return delegateDenyReason("target.model must be a non-empty string")
+		}
+	}
+	return ""
+}
+
+func validateDelegateTask(args map[string]json.RawMessage) string {
+	var serverName, toolName string
+	if json.Unmarshal(args["ServerName"], &serverName) != nil || serverName != "t3-code" ||
+		json.Unmarshal(args["ToolName"], &toolName) != nil || toolName != "delegate_task" {
+		return ""
+	}
+	var delegateArgs map[string]json.RawMessage
+	if json.Unmarshal(args["Arguments"], &delegateArgs) != nil || delegateArgs == nil {
+		return ""
+	}
+	rawTask, hasTask := delegateArgs["task"]
+	if !hasTask {
+		return delegateDenyReason("task must be a non-empty string")
+	}
+	var task string
+	if json.Unmarshal(rawTask, &task) != nil {
+		return delegateDenyReason("task must be a non-empty string")
+	}
+	trimmedTask := strings.TrimSpace(task)
+	if trimmedTask == "" || placeholderTasks[strings.ToLower(trimmedTask)] {
+		return delegateDenyReason("task must be a concrete non-empty prompt, not a placeholder")
+	}
+	if rawTarget, hasTarget := delegateArgs["target"]; hasTarget {
+		if reason := validateDelegateTarget(rawTarget); reason != "" {
+			return reason
+		}
+	}
+	return ""
+}
+
 func needsDefaultNotificationTimeout(args map[string]json.RawMessage) bool {
 	var isDaemon bool
 	if raw, ok := args["IsDaemon"]; ok && json.Unmarshal(raw, &isDaemon) == nil && isDaemon {
@@ -709,10 +796,22 @@ func runAntigravity(payload map[string]json.RawMessage) int {
 	var toolCall map[string]json.RawMessage
 	var tool string
 	var args map[string]json.RawMessage
-	var command string
 	if json.Unmarshal(payload["toolCall"], &toolCall) != nil ||
-		json.Unmarshal(toolCall["name"], &tool) != nil || tool != "run_command" ||
-		json.Unmarshal(toolCall["args"], &args) != nil ||
+		json.Unmarshal(toolCall["name"], &tool) != nil ||
+		json.Unmarshal(toolCall["args"], &args) != nil {
+		return writeAntigravityDecision(map[string]any{"decision": "allow"})
+	}
+	if tool == "call_mcp_tool" {
+		if reason := validateDelegateTask(args); reason != "" {
+			return writeAntigravityDecision(map[string]any{
+				"decision": "deny",
+				"reason":   reason,
+			})
+		}
+		return writeAntigravityDecision(map[string]any{"decision": "allow"})
+	}
+	var command string
+	if tool != "run_command" ||
 		json.Unmarshal(args["CommandLine"], &command) != nil || !validUnicodeEscapes(args["CommandLine"]) {
 		return writeAntigravityDecision(map[string]any{"decision": "allow"})
 	}
