@@ -546,6 +546,57 @@ class GrepLiteralGlobHookTests(unittest.TestCase):
         allowed = self.invoke("make plan | head -n 20")
         self.assertEqual(allowed.returncode, 0, allowed.stderr)
 
+    def test_blocks_broken_python_inline_fstring_backslash_quotes(self):
+        blocked_commands = [
+            r"""python3 -c 'print(f"=== {m[\"id\"]} ===")'""",
+            r"""python3 -c 'print(f"Total: {data[\"row_count\"]}")'""",
+            r"""python -u -B -c 'print(f"Total: {data[\"row_count\"]}")'""",
+            r"""PYTHONPATH=. env LC_ALL=C python3.12 -E -s -c 'print(rf"=== {m[\"id\"]} ===")'""",
+            r"""cd repo && python3 -c 'print(F"val={d[\"k\"]:>10}")'""",
+            r"""python3 -c 'print(f"{\"\\n\".join(xs)}")'""",
+            "python3 -c 'print(f\"\"\"=== {m[\\\"id\\\"]} ===\"\"\")'",
+        ]
+        for command in blocked_commands:
+            with self.subTest(blocked=command):
+                result = self.invoke(command)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("python3 - <<'PY'", result.stderr)
+                self.assertIn("not executed or rewritten", result.stderr)
+
+        allowed_commands = [
+            "python3 - <<'PY'\nprint(f\"=== {m['id']} ===\")\nPY\n",
+            "python3 -c 'print(\"ok\")'",
+            'python3 -c \'import json; print(json.dumps({"a": 1}))\'',
+            'python3 -c "print(\\"hi\\")"',
+            r"""python3 -c 'print(f"{d['\''k'\'']}")'""",
+            'python3 -c "print(f\\"{d[\'k\']}\\")"',
+            r"""python3 -c 'print(f"{a} \"quoted\"")'""",
+            r"""python3 -c 'print(f"{{\"a\": \"b\"}}")'""",
+            r"""python3 -c 'print(f"{x:\"}")'""",
+            r"""echo 'python3 -c f"=== {m[\"id\"]} ==="'""",
+        ]
+        for command in allowed_commands:
+            with self.subTest(allowed=command):
+                result = self.invoke(command)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr, "")
+
+        ag_payload = {
+            "hookEventName": "PreToolUse",
+            "toolCall": {
+                "id": "toolu_py_1",
+                "name": "run_command",
+                "args": {"CommandLine": r"""python3 -c 'print(f"=== {m[\"id\"]} ===")'"""},
+            },
+            "cwd": "/nonexistent",
+        }
+        ag_res = subprocess.run([str(self.hook)], input=json.dumps(ag_payload),
+                                text=True, capture_output=True, timeout=5)
+        self.assertEqual(ag_res.returncode, 0, ag_res.stderr)
+        ag_out = json.loads(ag_res.stdout)
+        self.assertEqual(ag_out["decision"], "deny")
+        self.assertIn("python3 - <<'PY'", ag_out["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

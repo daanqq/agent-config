@@ -560,6 +560,226 @@ const worktreePruneMessage = "git worktree prune drops the records of every miss
 	"git worktree remove <path>, or run git worktree prune --dry-run and leave the cleanup " +
 	"to the user. The command was not executed or rewritten.\n"
 
+const pythonFStringMessage = "Inline python -c contains escaped quotes (\\\" or \\') inside an f-string expression {...}, " +
+	"which causes SyntaxError: unexpected character after line continuation character. " +
+	"Rewrite the script using a quoted heredoc (python3 - <<'PY' ... PY) or avoid backslash-escaped quotes inside f-string expressions. " +
+	"The command was not executed or rewritten.\n"
+
+func isPythonIdentChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+func isFStringPrefix(code string, quotePos int) bool {
+	start := quotePos
+	for start > 0 && ((code[start-1] >= 'a' && code[start-1] <= 'z') || (code[start-1] >= 'A' && code[start-1] <= 'Z')) {
+		start--
+	}
+	if start == quotePos || quotePos-start > 2 {
+		return false
+	}
+	if start > 0 && isPythonIdentChar(code[start-1]) {
+		return false
+	}
+	hasF := false
+	for k := start; k < quotePos; k++ {
+		switch code[k] {
+		case 'f', 'F':
+			hasF = true
+		case 'r', 'R':
+		default:
+			return false
+		}
+	}
+	return hasF
+}
+
+func quoteDelimLen(code string, pos int) int {
+	q := code[pos]
+	if pos+2 < len(code) && code[pos+1] == q && code[pos+2] == q {
+		return 3
+	}
+	return 1
+}
+
+func skipPythonString(code string, pos int, quote byte, delimLen int) int {
+	for pos < len(code) {
+		if code[pos] == '\\' {
+			pos += 2
+			continue
+		}
+		if delimLen == 3 {
+			if pos+2 < len(code) && code[pos] == quote && code[pos+1] == quote && code[pos+2] == quote {
+				return pos + 3
+			}
+		} else if code[pos] == quote {
+			return pos + 1
+		}
+		pos++
+	}
+	return len(code)
+}
+
+func scanFStringExpr(code string, pos int) (int, bool) {
+	exprNest := 0
+	for pos < len(code) {
+		c := code[pos]
+		if c == '\\' && pos+1 < len(code) && (code[pos+1] == '"' || code[pos+1] == '\'') {
+			return pos, true
+		}
+		if c == '"' || c == '\'' {
+			d := quoteDelimLen(code, pos)
+			if isFStringPrefix(code, pos) {
+				var broken bool
+				pos, broken = scanFString(code, pos+d, c, d)
+				if broken {
+					return pos, true
+				}
+			} else {
+				pos = skipPythonString(code, pos+d, c, d)
+			}
+			continue
+		}
+		switch c {
+		case '(', '[', '{':
+			exprNest++
+		case ')', ']':
+			if exprNest > 0 {
+				exprNest--
+			}
+		case '}':
+			if exprNest == 0 {
+				return pos + 1, false
+			}
+			exprNest--
+		case ':':
+			if exprNest == 0 {
+				pos++
+				for pos < len(code) {
+					if code[pos] == '\\' {
+						pos += 2
+						continue
+					}
+					if code[pos] == '{' {
+						var broken bool
+						pos, broken = scanFStringExpr(code, pos+1)
+						if broken {
+							return pos, true
+						}
+						continue
+					}
+					if code[pos] == '}' {
+						return pos + 1, false
+					}
+					pos++
+				}
+				return len(code), false
+			}
+		}
+		pos++
+	}
+	return len(code), false
+}
+
+func scanFString(code string, pos int, quote byte, delimLen int) (int, bool) {
+	for pos < len(code) {
+		if code[pos] == '\\' {
+			pos += 2
+			continue
+		}
+		if delimLen == 3 {
+			if pos+2 < len(code) && code[pos] == quote && code[pos+1] == quote && code[pos+2] == quote {
+				return pos + 3, false
+			}
+		} else if code[pos] == quote {
+			return pos + 1, false
+		}
+		if code[pos] == '{' {
+			if pos+1 < len(code) && code[pos+1] == '{' {
+				pos += 2
+				continue
+			}
+			var broken bool
+			pos, broken = scanFStringExpr(code, pos+1)
+			if broken {
+				return pos, true
+			}
+			continue
+		}
+		if code[pos] == '}' && pos+1 < len(code) && code[pos+1] == '}' {
+			pos += 2
+			continue
+		}
+		pos++
+	}
+	return len(code), false
+}
+
+func hasBrokenFStringQuote(code string) bool {
+	for i := 0; i < len(code); {
+		switch code[i] {
+		case '#':
+			for i < len(code) && code[i] != '\n' {
+				i++
+			}
+		case '"', '\'':
+			q := code[i]
+			d := quoteDelimLen(code, i)
+			if isFStringPrefix(code, i) {
+				var broken bool
+				i, broken = scanFString(code, i+d, q, d)
+				if broken {
+					return true
+				}
+			} else {
+				i = skipPythonString(code, i+d, q, d)
+			}
+		default:
+			i++
+		}
+	}
+	return false
+}
+
+func pythonCodeArg(words []word) (string, bool) {
+	i := 0
+wrappers:
+	for i < len(words) {
+		switch tool := name(words[i]); {
+		case words[i].literal && assignment.MatchString(string(words[i].text)):
+			i++
+		case tool == "env" || tool == "command" || tool == "time" || tool == "nice":
+			i = skipOptions(words, i+1)
+		default:
+			break wrappers
+		}
+	}
+	if i >= len(words) || !words[i].literal || !python.MatchString(name(words[i])) {
+		return "", false
+	}
+	for j := i + 1; j < len(words); j++ {
+		text := string(words[j].text)
+		switch {
+		case text == "-c":
+			if j+1 < len(words) {
+				return string(words[j+1].text), true
+			}
+			return "", false
+		case strings.HasPrefix(text, "-c") && len(text) > 2:
+			return text[2:], true
+		case text == "-W" || text == "-X" || text == "--check-hash-based-pycs":
+			j++
+		case text == "-m" || text == "-" || text == "--" || !strings.HasPrefix(text, "-"):
+			return "", false
+		}
+	}
+	return "", false
+}
+
+func brokenPythonInlineFString(words []word) bool {
+	code, ok := pythonCodeArg(words)
+	return ok && hasBrokenFStringQuote(code)
+}
+
 // detect returns a blocking message, or the edits that quote unquoted
 // include/exclude globs, in source order.
 func detect(source string) (string, []edit) {
@@ -604,6 +824,9 @@ func detect(source string) (string, []edit) {
 			}
 			if worktreePrune(command) {
 				return worktreePruneMessage, nil
+			}
+			if brokenPythonInlineFString(command) {
+				return pythonFStringMessage, nil
 			}
 			if fromCheck && !pipefail && len(command) > 0 && filters[name(command[0])] {
 				lost = name(command[0])
