@@ -704,7 +704,7 @@
       ],
       "enabled": true,
       "config": {
-        "binaryPath": "codex",
+        "binaryPath": "{{HOME}}/.local/share/mise/installs/node/global/bin/codex",
         "homePath": "",
         "shadowHomePath": "",
         "launchArgs": "",

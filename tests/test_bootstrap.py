@@ -51,6 +51,10 @@ class BootstrapTests(unittest.TestCase):
 
         t3_settings = json.loads((self.home / ".t3/userdata/settings.json").read_text(encoding="utf-8"))
         self.assertEqual(
+            t3_settings["providerInstances"]["codex"]["config"]["binaryPath"],
+            f"{self.home}/.local/share/mise/installs/node/global/bin/codex",
+        )
+        self.assertEqual(
             t3_settings["providerInstances"]["antigravity"]["config"]["binaryPath"],
             f"{self.home}/.local/bin/agy",
         )
